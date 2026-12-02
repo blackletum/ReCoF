@@ -50,6 +50,7 @@
 using namespace vgui;
 
 extern IBaseUI *baseuifuncs;
+int RcUiScaled( int value );	// ReCoF (B399), RcTheme.cpp
 extern vgui2::DHANDLE< CLoadingDialog > g_hLoadingDialog;
 
 //-----------------------------------------------------------------------------
@@ -134,7 +135,9 @@ public:
 		BaseClass::ApplySchemeSettings( pScheme );
 
 		// make fully transparent
-		SetMenuItemHeight( atoi( pScheme->GetResourceString( "InGameDesktop/MenuItemHeight" ) ) );
+		// ReCoF (B559): at the menus' scale, as its font (MenuLarge) is; the scheme's 28 pixels cut the letters' feet
+		// off on a screen much taller than 720 lines ("Resume qame" at 3440x1415)
+		SetMenuItemHeight( RcUiScaled( atoi( pScheme->GetResourceString( "InGameDesktop/MenuItemHeight" ) ) ) );
 		SetBgColor( Color( 0, 0, 0, 0 ) );
 		SetBorder( NULL );
 
