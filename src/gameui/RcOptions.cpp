@@ -194,6 +194,11 @@ static const RcOption s_RcOptions[] =
 	{ "gfx_weapon", "rc_viewmodel_ofs_up", RC_FLOAT, "Weapon up", "0", -10, 10, NULL,
 		"Moves the weapon up, or down below 0, in units. Iron sights ignore it." },
 
+	// HUD, General (B560)
+	{ "hud_general", "rc_hud_scale", RC_LIST, "HUD size", "1", 0, 0,
+		"Original=1|Automatic=0|125%=1.25|150%=1.5|175%=1.75|200%=2|250%=2.5|300%=3",
+		"A larger HUD on large screens: the health and stamina bars, hints, messages and ammo. Automatic grows it above 1080 lines." },
+
 	// HUD, Crosshair
 	{ "hud_crosshair", "rc_crosshair", RC_BOOL, "Cry of Fear crosshair", "1", 0, 0, NULL,
 		"The game's red crosshair. Off hides it and keeps the ammo display." },

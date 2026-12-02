@@ -63,6 +63,7 @@ COptionsDialog::COptionsDialog( vgui::Panel *parent ) : PropertyDialog( parent, 
 
 	sheet = new CRcOptionsSheet( this, "HudSheet" );
 	sheet->SetProportional( true );	// ReCoF (B399)
+	sheet->AddPage( new CRcOptionsPage( sheet, "hud_general", "" ), "General" );	// ReCoF (B560)
 	sheet->AddPage( new CRcOptionsPage( sheet, "hud_crosshair", "" ), "Crosshair" );
 	sheet->AddPage( new CRcOptionsPage( sheet, "hud_info", "" ), "Info panel" );
 	sheet->AddPage( new CRcOptionsPage( sheet, "hud_speedrun", "" ), "Speedrun" );

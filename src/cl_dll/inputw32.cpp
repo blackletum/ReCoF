@@ -263,6 +263,7 @@ void IN_Shutdown (void)
 {
 	IN_DeactivateMouse ();
 	RcRawMouseShutdown();	// ReCoF (B299): before the engine unloads client.dll
+	RcHudScaleShutdown();	// ReCoF (B560): the VGUI surface's vtable slot back too
 	RcBones_Shutdown();	// ReCoF (B339): the rc_threads workers end before client.dll goes
 	RcProf_Shutdown();	// ReCoF (B348): the perf log's sampler thread too
 	RcCrash_Shutdown();	// ReCoF (B351): and the crash reporter's threads

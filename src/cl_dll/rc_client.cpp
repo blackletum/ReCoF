@@ -16,6 +16,7 @@
 #include "rc_prof.h"
 #include "glmanager.h"
 #include "vgui_TeamFortressViewport.h"
+#include "HUDControl_guess.h"	// B560
 #include "Scope_guess.h"
 
 #include <stdio.h>
@@ -61,6 +62,7 @@ static cvar_t		*rc_viewmodel_ofs_right;
 static cvar_t		*rc_viewmodel_ofs_up;
 static float		s_flViewmodelOfsScale = 1;	// viewmodel offsets: eased to 0 in iron sights
 static cvar_t		*rc_crosshair;
+static cvar_t		*rc_hud_scale;		// B560
 static cvar_t		*rc_cross;
 static cvar_t		*rc_cross_color;
 static cvar_t		*rc_cross_alpha;
@@ -980,6 +982,7 @@ void RcClient_Init( void )
 	rc_viewmodel_ofs_up = gEngfuncs.pfnRegisterVariable( "rc_viewmodel_ofs_up", "0", FCVAR_ARCHIVE );
 
 	rc_crosshair = gEngfuncs.pfnRegisterVariable( "rc_crosshair", "1", FCVAR_ARCHIVE );
+	rc_hud_scale = gEngfuncs.pfnRegisterVariable( "rc_hud_scale", "1", FCVAR_ARCHIVE );	// B560
 	rc_cross = gEngfuncs.pfnRegisterVariable( "rc_cross", "0", FCVAR_ARCHIVE );
 	rc_cross_color = gEngfuncs.pfnRegisterVariable( "rc_cross_color", "0 255 0", FCVAR_ARCHIVE );
 	rc_cross_alpha = gEngfuncs.pfnRegisterVariable( "rc_cross_alpha", "255", FCVAR_ARCHIVE );
@@ -1222,9 +1225,14 @@ void RcScoreFrame( void );		// Credits_guess.cpp (B309)
 // called from CHud::Redraw: the end of game score check, the custom crosshair, the movement mode tag, and the
 // speedometer, information panel and run timer of rc_speedrun.cpp
 //-----------------------------------------------------------------------------
+static void RcHudScaleHook( void );	// B560, below
+
 void RcClient_Redraw( float flTime, int intermission )
 {
 	RcScoreFrame();
+
+	if ( RcHudScale() > 1.001f )
+		RcHudScaleHook();	// B560
 
 	if ( intermission || !rc_cross )
 		return;
@@ -1371,6 +1379,194 @@ void RcViewmodelFovEnd( int on )
 	gl.glMatrixMode( GL_PROJECTION );
 	gl.glPopMatrix();
 	gl.glMatrixMode( mode );
+}
+
+//-----------------------------------------------------------------------------
+// B560 rc_hud_scale: Cry of Fear's HUD is drawn at its pictures' and fonts' own pixel size, so on a large screen it is
+// small (at 3440x1440 three quarters of its 1080p size on the screen's height). 1 keeps it; above 1 it is drawn that
+// much larger, each part grown from the screen edge or middle it sits at; 0 is automatic, the screen height over 1080
+// and never below 1. Two parts: the HUD's VGUI panel (CHUDControl: the health and stamina bars, the hint bar, the
+// messages, the timers), whose children the engine draws one by one, each with a projection of its own
+// (EngineSurface::pushMakeCurrent in hw.dll), so the client adds the scale to that projection from the surface's
+// pushMakeCurrent, which vgui.dll's Panel::paintTraverse calls through the surface's vtable slot 31 (0x7C); and the
+// ammo display's sprites (CHudAmmo::Draw), grown from their screen corner. The hook is put in only once
+// the scale is above 1, and taken out at shutdown (IN_Shutdown)
+//-----------------------------------------------------------------------------
+typedef void ( __fastcall *RcPushMakeCurrent_t )( void *surface, void *edx, vgui::Panel *panel, bool useInsets );
+
+static RcPushMakeCurrent_t	s_pfnRcPushMakeCurrent;	// the engine's
+static void					**s_ppRcPushSlot;		// the vtable slot holding RcHudPushMakeCurrent
+static int					s_bRcHudHookTried;
+
+float RcHudScale( void )
+{
+	if ( !rc_hud_scale || ScreenHeight <= 0 )
+		return 1;
+
+	float s = rc_hud_scale->value;
+	if ( s <= 0 )
+		s = ScreenHeight / 1080.0f;	// automatic
+	if ( s < 1 )
+		s = 1;
+	if ( s > 4 )
+		s = 4;
+	return s;
+}
+
+// the point a part of the HUD grows from, along one axis: the middle for a part across the whole screen, else the
+// edge or the middle of the third its middle is in (a part from the left third to the far edge, as the chat lines,
+// grows from the left)
+static float RcHudAnchor( int pos, int size, int full )
+{
+	if ( pos <= 2 && pos + size >= full - 2 )
+		return full * 0.5f;
+	if ( pos + size >= full - 2 && pos < full / 3 )
+		return 0;
+
+	float c = pos + size * 0.5f;
+	if ( c < full / 3.0f )
+		return 0;
+	if ( c > full * 2 / 3.0f )
+		return (float)full;
+	return full * 0.5f;
+}
+
+// the projection grown s times about (ax, ay), in screen pixels
+static void RcHudScaleAbout( float s, float ax, float ay )
+{
+	gl.glMatrixMode( GL_PROJECTION );
+	gl.glTranslatef( ax, ay, 0 );
+	gl.glScalef( s, s, 1 );
+	gl.glTranslatef( -ax, -ay, 0 );
+	gl.glMatrixMode( GL_MODELVIEW );
+}
+
+static void __fastcall RcHudPushMakeCurrent( void *surface, void *edx, vgui::Panel *panel, bool useInsets )
+{
+	s_pfnRcPushMakeCurrent( surface, edx, panel, useInsets );
+
+	if ( !panel || !gViewPort || !gViewPort->m_pHUDControl_guess )
+		return;
+
+	float s = RcHudScale();
+	if ( s <= 1.001f )
+		return;
+
+	// the HUD's child this panel is or is in; any other panel (menus, notes, the HUD itself) keeps its size
+	CHUDControl *hud = gViewPort->m_pHUDControl_guess;
+	vgui::Panel *top = panel;
+	while ( top && top->getParent() != hud )
+		top = top->getParent();
+
+	// the letterbox's bars and the panels over the whole screen (fades, the overlay) keep theirs too
+	if ( !top || top == hud->m_pLetterboxTop_guess || top == hud->m_pLetterboxBottom_guess )
+		return;
+
+	int x, y, wide, tall;
+	top->getBounds( x, y, wide, tall );
+	int sw = hud->getWide(), st = hud->getTall();
+	if ( wide >= sw * 9 / 10 && tall >= st * 9 / 10 )
+		return;
+
+	RcHudScaleAbout( s, RcHudAnchor( x, wide, sw ), RcHudAnchor( y, tall, st ) );
+}
+
+// once the scale is above 1: the hook into the VGUI surface's vtable, after checking that both slots vgui.dll's
+// Panel::paintTraverse uses (31 push, 32 pop) hold hw.dll code, as the engine's surface does
+static void RcHudScaleHook( void )
+{
+	if ( s_ppRcPushSlot || s_bRcHudHookTried || !gViewPort )
+		return;
+
+	s_bRcHudHookTried = 1;
+
+	void *surface = gViewPort->getSurfaceBase();
+	HMODULE hw = GetModuleHandleA( "hw.dll" );
+	if ( !surface || !hw )
+		return;
+
+	IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)( (BYTE *)hw + ( (IMAGE_DOS_HEADER *)hw )->e_lfanew );
+	BYTE *lo = (BYTE *)hw, *hi = lo + nt->OptionalHeader.SizeOfImage;
+	void **vtable = *(void ***)surface;
+
+	for ( int i = 31; i <= 32; i++ )
+	{
+		if ( (BYTE *)vtable[i] < lo || (BYTE *)vtable[i] >= hi )
+		{
+			gEngfuncs.Con_Printf( "rc_hud_scale: the VGUI surface is not the engine's, the HUD keeps its size\n" );
+			return;
+		}
+	}
+
+	DWORD old;
+	if ( !VirtualProtect( &vtable[31], sizeof( void * ), PAGE_READWRITE, &old ) )
+		return;
+
+	s_pfnRcPushMakeCurrent = (RcPushMakeCurrent_t)vtable[31];
+	vtable[31] = (void *)RcHudPushMakeCurrent;
+	VirtualProtect( &vtable[31], sizeof( void * ), old, &old );
+	s_ppRcPushSlot = &vtable[31];
+}
+
+// called from IN_Shutdown: the engine's function back in its slot before client.dll is unloaded
+void RcHudScaleShutdown( void )
+{
+	if ( !s_ppRcPushSlot )
+		return;
+
+	DWORD old;
+	if ( VirtualProtect( s_ppRcPushSlot, sizeof( void * ), PAGE_READWRITE, &old ) )
+	{
+		*s_ppRcPushSlot = (void *)s_pfnRcPushMakeCurrent;
+		VirtualProtect( s_ppRcPushSlot, sizeof( void * ), old, &old );
+	}
+
+	s_ppRcPushSlot = NULL;
+}
+
+// the ammo display's sprites, while CHudAmmo::Draw runs: each grown from the screen corner it is drawn in (the
+// magazines at the bottom right, the weapon list at the top left); its crosshair (FillRGBA) is left as it is.
+// The projection is put back by the inverse scale, without a matrix push the engine's stack may not have room for
+typedef void ( *RcSprFunc_t )( int frame, int x, int y, const wrect_t *prc );
+
+static RcSprFunc_t	s_pfnRcSprDraw, s_pfnRcSprHoles, s_pfnRcSprAdditive;
+static float		s_flRcSprScale;
+
+static void RcHudSprCall( RcSprFunc_t pfn, int frame, int x, int y, const wrect_t *prc )
+{
+	float ax = x > ScreenWidth / 2 ? (float)ScreenWidth : 0;
+	float ay = y > ScreenHeight / 2 ? (float)ScreenHeight : 0;
+
+	RcHudScaleAbout( s_flRcSprScale, ax, ay );
+	pfn( frame, x, y, prc );
+	RcHudScaleAbout( 1.0f / s_flRcSprScale, ax, ay );
+}
+
+static void RcHudSprDraw( int frame, int x, int y, const wrect_t *prc ) { RcHudSprCall( s_pfnRcSprDraw, frame, x, y, prc ); }
+static void RcHudSprHoles( int frame, int x, int y, const wrect_t *prc ) { RcHudSprCall( s_pfnRcSprHoles, frame, x, y, prc ); }
+static void RcHudSprAdditive( int frame, int x, int y, const wrect_t *prc ) { RcHudSprCall( s_pfnRcSprAdditive, frame, x, y, prc ); }
+
+// called from CHud::Redraw for each HUD element
+int RcHudDraw( CHudBase *p, float flTime )
+{
+	float s = RcHudScale();
+	if ( p != &gHUD.m_Ammo || s <= 1.001f )
+		return p->Draw( flTime );
+
+	s_flRcSprScale = s;
+	s_pfnRcSprDraw = gEngfuncs.pfnSPR_Draw;
+	s_pfnRcSprHoles = gEngfuncs.pfnSPR_DrawHoles;
+	s_pfnRcSprAdditive = gEngfuncs.pfnSPR_DrawAdditive;
+	gEngfuncs.pfnSPR_Draw = RcHudSprDraw;
+	gEngfuncs.pfnSPR_DrawHoles = RcHudSprHoles;
+	gEngfuncs.pfnSPR_DrawAdditive = RcHudSprAdditive;
+
+	int ret = p->Draw( flTime );
+
+	gEngfuncs.pfnSPR_Draw = s_pfnRcSprDraw;
+	gEngfuncs.pfnSPR_DrawHoles = s_pfnRcSprHoles;
+	gEngfuncs.pfnSPR_DrawAdditive = s_pfnRcSprAdditive;
+	return ret;
 }
 
 //-----------------------------------------------------------------------------
