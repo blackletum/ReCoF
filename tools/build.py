@@ -402,10 +402,47 @@ def link(dll):
     return True
 
 
+ACHIEVE_KEY_FILE = os.path.join(os.path.dirname(ROOT), "ReCoF-Launcher", "keys", "achievements.key")
+ACHIEVE_KEY_HEADER = os.path.join(ROOT, "build", "gen", "rc_achieve_key.h")
+
+
+def achieve_key_header():
+    """build/gen/rc_achieve_key.h for client.dll's achievements (B562, docs/achievements.md): the signing key
+    from RECOF_ACHIEVEMENT_KEY or ReCoF-Launcher/keys/achievements.key (64 hex digits, never in a repository),
+    stored XORed with a mask made from it. Without a key, or with RECOF_ACHIEVEMENT_UNOFFICIAL=1, the build is
+    unofficial: the public test key, its own .dev.dat file, and make_release.py refuses it."""
+    import hashlib
+    text = os.environ.get("RECOF_ACHIEVEMENT_KEY", "").strip()
+    if not text and os.path.isfile(ACHIEVE_KEY_FILE):
+        text = open(ACHIEVE_KEY_FILE).read().strip()
+    official = bool(text) and os.environ.get("RECOF_ACHIEVEMENT_UNOFFICIAL") != "1"
+    if official:
+        key = bytes.fromhex(text)
+        if len(key) != 32:
+            sys.exit("the achievements key must be 64 hex digits")
+    else:
+        key = hashlib.sha256(b"ReCoF unofficial achievements").digest()
+    mask = hashlib.sha256(b"ReCoF achievements mask" + key).digest()
+    masked = bytes(a ^ b for a, b in zip(key, mask))
+
+    def arr(b):
+        return ", ".join("0x%02x" % x for x in b)
+
+    out = ("// written by tools/build.py (achieve_key_header), not in the repository\n"
+           "#define RC_ACHIEVE_OFFICIAL %d\n"
+           "static const unsigned char s_RcAchKeyMasked[32] = { %s };\n"
+           "static const unsigned char s_RcAchKeyMask[32] = { %s };\n") % (official, arr(masked), arr(mask))
+    os.makedirs(os.path.dirname(ACHIEVE_KEY_HEADER), exist_ok=True)
+    if not os.path.isfile(ACHIEVE_KEY_HEADER) or open(ACHIEVE_KEY_HEADER).read() != out:
+        open(ACHIEVE_KEY_HEADER, "w", newline="\n").write(out)
+    print("achievements: %s build" % ("official" if official else "unofficial"))
+
+
 def main():
     if len(sys.argv) < 3 and not (len(sys.argv) == 2 and sys.argv[1] == "base"):
         sys.exit(__doc__)
     cmd, sel = sys.argv[1], sys.argv[2:]
+    achieve_key_header()
     if cmd == "link":
         link(sel[0])
         return

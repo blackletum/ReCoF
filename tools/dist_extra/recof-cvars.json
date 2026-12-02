@@ -122,6 +122,14 @@
       "desc_en": "With a HUD size above the original, the inventory, notes, keypads, the padlock, the phone and the puzzles grow with it, each part from the screen edge or middle it sits at, and the mouse follows them. Off keeps those screens at their own size. Options, HUD, General has it too."
     },
     {
+      "name": "rc_achievement_popup",
+      "type": "bool",
+      "default": "1",
+      "group": "HUD",
+      "label_en": "Achievement popups",
+      "desc_en": "A popup in the top right corner when you unlock an achievement. Off hides it; the achievement is kept all the same. Options, HUD, General has it too."
+    },
+    {
       "name": "rc_info",
       "type": "bool",
       "default": "0",

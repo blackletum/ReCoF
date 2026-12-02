@@ -953,6 +953,7 @@ void RcClient_Init( void )
 	gEngfuncs.pfnRegisterVariable( "rc_voice_wall", "10", FCVAR_ARCHIVE );	// hw.dll sets it when the user disconnects (RcCoopReconnect)
 	RcVoice_Init();	// B422: push to talk or open mic, the microphone
 	RcVR_Init();	// ReCoF VR: only with -vr (rc_vr.cpp)
+	RcAchieve_Init();	// B562: achievements (rc_achieve.cpp)
 	gEngfuncs.pfnAddCommand( "rc_coop_host", RcCoopHost_f );	// co-op spike: Steam relay networking
 	gEngfuncs.pfnAddCommand( "rc_coop_join", RcCoopJoin_f );
 	gEngfuncs.pfnAddCommand( "rc_coop_status", RcCoopStatus_f );

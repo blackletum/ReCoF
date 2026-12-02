@@ -973,7 +973,9 @@
         "src/external",
         "src/external/discord-rpc/include",
         "refs/irrklang-1.6.0/include",
-        "refs/id3lib-3.8.3/include"
+        "refs/id3lib-3.8.3/include",
+        "src/external/rapidjson/include",
+        "build/gen"
       ],
       "toolchain": "msvc1444",
       "units": [
@@ -1598,6 +1600,10 @@
           "source": "src/cl_dll/rc_voice.cpp"
         },
         {
+          "name": "cl_dll/rc_achieve",
+          "source": "src/cl_dll/rc_achieve.cpp"
+        },
+        {
           "name": "external/discord-rpc/src/discord_rpc",
           "source": "src/external/discord-rpc/src/discord_rpc.cpp",
           "includes": [
@@ -1850,6 +1856,7 @@
           "cl_dll/rc_mainmenu",
           "cl_dll/rc_simonmodel",
           "cl_dll/rc_voice",
+          "cl_dll/rc_achieve",
           "external/discord-rpc/src/discord_rpc",
           "external/discord-rpc/src/rpc_connection",
           "external/discord-rpc/src/serialization",

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "categories": [
+    { "id": "story", "name": "Story", "icon": "book" },
+    { "id": "bosses", "name": "Bosses and chases", "icon": "skull" },
+    { "id": "choices", "name": "Choices", "icon": "scale" },
+    { "id": "endings", "name": "Endings", "icon": "flag" },
+    { "id": "stories", "name": "Other stories", "icon": "users" },
+    { "id": "challenges", "name": "Challenges", "icon": "stopwatch" },
+    { "id": "secrets", "name": "Secrets", "icon": "eye" }
+  ],
+  "achievements": [
+    { "id": "story_0", "category": "story", "name": "Wrong Place, Wrong Time", "description": "Finish the prologue.", "hidden": false },
+    { "id": "story_1", "category": "story", "name": "Lost in a City", "description": "Finish chapter 1.", "hidden": false },
+    { "id": "story_2", "category": "story", "name": "Who is that Doctor?", "description": "Finish chapter 2.", "hidden": false },
+    { "id": "story_3", "category": "story", "name": "The City is not Safe", "description": "Finish chapter 3.", "hidden": false },
+    { "id": "story_4", "category": "story", "name": "Drowned in Sorrow", "description": "Finish chapter 4.", "hidden": false },
+    { "id": "story_5", "category": "story", "name": "Leaving this for Good", "description": "Finish chapter 5.", "hidden": false },
+    { "id": "story_6", "category": "story", "name": "It's not Over Yet", "description": "Finish chapter 6.", "hidden": false },
+    { "id": "story_7", "category": "story", "name": "Only Safe at Home", "description": "Finish chapter 7.", "hidden": false },
+
+    { "id": "boss_sawer", "category": "bosses", "name": "Lose Your Head", "description": "Defeat Sawer.", "hidden": false },
+    { "id": "boss_mace", "category": "bosses", "name": "Shock Therapy", "description": "Defeat the boss of the sewers.", "hidden": false },
+    { "id": "boss_carcass", "category": "bosses", "name": "Dead Weight", "description": "Kill Carcass on the roofs.", "hidden": false },
+    { "id": "boss_purnell", "category": "bosses", "name": "Malpractice", "description": "Defeat Doctor Purnell.", "hidden": false },
+    { "id": "boss_simon", "category": "bosses", "name": "Let Go", "description": "Defeat Sick Simon.", "hidden": false },
+    { "id": "chase_sawrunner", "category": "bosses", "name": "Run, Simon, Run", "description": "Escape the Sawrunner.", "hidden": false },
+    { "id": "knock_knock", "category": "bosses", "name": "Knock Knock", "description": "Survive the shack in the forest.", "hidden": false },
+
+    { "id": "give_gun", "category": "choices", "name": "Doctor's Orders", "description": "Give the doctor the gun.", "hidden": false },
+    { "id": "keep_gun", "category": "choices", "name": "Trust Issues", "description": "Keep the gun.", "hidden": false },
+
+    { "id": "ending1", "category": "endings", "name": "No One Left", "description": "Spare Carcass and keep the gun.", "hidden": true },
+    { "id": "ending2", "category": "endings", "name": "Forgive Me", "description": "Spare Carcass and give the doctor the gun.", "hidden": true },
+    { "id": "ending3", "category": "endings", "name": "Not Her", "description": "Kill Carcass and keep the gun.", "hidden": true },
+    { "id": "ending4", "category": "endings", "name": "Psychosis", "description": "Kill Carcass and give the doctor the gun.", "hidden": true },
+    { "id": "ending5", "category": "endings", "name": "Heaven", "description": "Deliver the package.", "hidden": true },
+    { "id": "all_endings", "category": "endings", "name": "The Whole Story", "description": "See all five endings.", "hidden": true },
+
+    { "id": "doctor_story", "category": "stories", "name": "Second Opinion", "description": "Finish the Doctor's Story.", "hidden": false },
+    { "id": "coop_campaign", "category": "stories", "name": "To Protect and Serve", "description": "Finish the co-op campaign.", "hidden": false },
+    { "id": "manhunt", "category": "stories", "name": "Manhunt", "description": "Survive Manhunt.", "hidden": false },
+
+    { "id": "nightmare", "category": "challenges", "name": "Nightmare", "description": "Finish the story on Nightmare.", "hidden": false },
+    { "id": "perfect_nightmare", "category": "challenges", "name": "Perfect Nightmare", "description": "Finish the story with an S rank.", "hidden": false },
+    { "id": "under_the_clock", "category": "challenges", "name": "Under the Clock", "description": "Finish the story in under 2 hours 30 minutes.", "hidden": false },
+
+    { "id": "dave", "category": "secrets", "name": "You Got Dave Benson Phillips", "description": "Keep pressing.", "hidden": true },
+    { "id": "emergency_call", "category": "secrets", "name": "Emergency Call", "description": "Call for help.", "hidden": true },
+    { "id": "press_me", "category": "secrets", "name": "Press Me", "description": "???", "hidden": true },
+    { "id": "smoke_break", "category": "secrets", "name": "Smoke Break", "description": "Take a moment in the basement.", "hidden": true },
+    { "id": "axe_to_grind", "category": "secrets", "name": "Axe to Grind", "description": "Find the axe in Heaven.", "hidden": true },
+    { "id": "unfinished_book", "category": "secrets", "name": "Unfinished Book", "description": "Find every page of Simon's book.", "hidden": true }
+  ]
+}

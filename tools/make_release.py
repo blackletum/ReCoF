@@ -234,8 +234,13 @@ def main():
     if source_version != version:
         sys.exit("src/cl_dll/rc_version.h says %s: set it to %s, then relink client.dll" % (source_version, version))
     with open(os.path.join(BIN, "client.dll"), "rb") as f:
-        if ("ReCoF-v%s\0" % version).encode("ascii") not in f.read():
+        client = f.read()
+        if ("ReCoF-v%s\0" % version).encode("ascii") not in client:
             sys.exit("client.dll does not show ReCoF-v%s in the menu yet: relink it (build.py link client)" % version)
+        # B562: a client.dll built without the achievements key signs with the public test key
+        if b"RCA-UNOFFICIAL-BUILD" in client:
+            sys.exit("client.dll is an unofficial achievements build: put the key in ReCoF-Launcher/keys/achievements.key "
+                     "(or RECOF_ACHIEVEMENT_KEY), then relink it (build.py link client)")
 
     staged = []
     for rel, src, what in FILES:

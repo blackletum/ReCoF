@@ -123,4 +123,9 @@ void RcPractice_Frame( void );
 int RcWallhack( float *pflAlpha, int *pbAdditive );
 int RcDisableVgui( void );
 
+// rc_achieve.cpp (B562): achievements (docs/achievements.md). Init reads the list and hooks RcAchieve (from
+// RcClient_Init), Frame shows the popups (from HUD_Frame)
+void RcAchieve_Init( void );
+void RcAchieve_Frame( void );
+
 #endif // RC_CLIENT_H

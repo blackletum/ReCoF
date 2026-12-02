@@ -889,6 +889,12 @@ const char *RcSteamNet_PersonaName( void )
 	return RcFriends() ? s_pFriends->GetPersonaName() : NULL;
 }
 
+// B562: the account playing, for the achievements' file (0 without Steam)
+unsigned long long RcSteamNet_SelfId( void )
+{
+	return RcSelf();
+}
+
 void RcSteamNet_Invite( RcSteamPrint_t pfnPrint )
 {
 	if ( RcLobby_Invite() )
