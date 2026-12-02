@@ -2443,6 +2443,30 @@ void TeamFortressViewport::UpdateOnPlayerInfo()
 		m_pHUDControl_guess->UpdateOnPlayerInfo_guess();
 }
 
+// ReCoF (B561): the in-game screens that take the mouse, which HUD size also grows (rc_client.cpp, rc_hud_scale_menus):
+// not the main menu's screens, the scoreboard or the scope
+int RcViewportScreens( Panel **list, int max )
+{
+	if ( !gViewPort )
+		return 0;
+
+	Panel *screens[] =
+	{
+		gViewPort->m_pRECBInventory_guess, gViewPort->m_pKeypad_guess, gViewPort->m_pPadlock_guess, gViewPort->m_pSave_guess,
+		gViewPort->m_pYesno_guess, gViewPort->m_pDocuments_guess, gViewPort->m_pTelephone_guess, gViewPort->m_pBookMenu_guess,
+		gViewPort->m_pComputer_guess, gViewPort->m_pAnimalStatue_guess, gViewPort->m_pPuzzleBar_guess, gViewPort->m_pPhone_guess,
+		gViewPort->m_pGameOver_guess, gViewPort->m_pNoteDocument_guess, gViewPort->m_pUserDocument_guess,
+	};
+
+	int n = 0;
+	for ( int i = 0; i < (int)( sizeof( screens ) / sizeof( screens[0] ) ) && n < max; i++ )
+	{
+		if ( screens[i] )
+			list[n++] = screens[i];
+	}
+	return n;
+}
+
 bool RcCoopMenu_Visible( void );	// ReCoF (B393), rc_coopmenu.cpp
 
 void TeamFortressViewport::UpdateCursorState()

@@ -114,6 +114,14 @@
       "desc_en": "Draws Cry of Fear's HUD larger on large screens: the health and stamina bars, the hint bar, messages, timers and the ammo display. 1 is the original size, 1.5 half again as large (up to 4), and 0 is automatic: the screen height over 1080, never smaller than the original. Each part grows from the screen edge or middle it sits at. Options, HUD, General has it too."
     },
     {
+      "name": "rc_hud_scale_menus",
+      "type": "bool",
+      "default": "1",
+      "group": "HUD",
+      "label_en": "HUD size: in-game screens too",
+      "desc_en": "With a HUD size above the original, the inventory, notes, keypads, the padlock, the phone and the puzzles grow with it, each part from the screen edge or middle it sits at, and the mouse follows them. Off keeps those screens at their own size. Options, HUD, General has it too."
+    },
+    {
       "name": "rc_info",
       "type": "bool",
       "default": "0",

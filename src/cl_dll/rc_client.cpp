@@ -63,6 +63,7 @@ static cvar_t		*rc_viewmodel_ofs_up;
 static float		s_flViewmodelOfsScale = 1;	// viewmodel offsets: eased to 0 in iron sights
 static cvar_t		*rc_crosshair;
 static cvar_t		*rc_hud_scale;		// B560
+static cvar_t		*rc_hud_scale_menus;	// B561
 static cvar_t		*rc_cross;
 static cvar_t		*rc_cross_color;
 static cvar_t		*rc_cross_alpha;
@@ -983,6 +984,7 @@ void RcClient_Init( void )
 
 	rc_crosshair = gEngfuncs.pfnRegisterVariable( "rc_crosshair", "1", FCVAR_ARCHIVE );
 	rc_hud_scale = gEngfuncs.pfnRegisterVariable( "rc_hud_scale", "1", FCVAR_ARCHIVE );	// B560
+	rc_hud_scale_menus = gEngfuncs.pfnRegisterVariable( "rc_hud_scale_menus", "1", FCVAR_ARCHIVE );	// B561
 	rc_cross = gEngfuncs.pfnRegisterVariable( "rc_cross", "0", FCVAR_ARCHIVE );
 	rc_cross_color = gEngfuncs.pfnRegisterVariable( "rc_cross_color", "0 255 0", FCVAR_ARCHIVE );
 	rc_cross_alpha = gEngfuncs.pfnRegisterVariable( "rc_cross_alpha", "255", FCVAR_ARCHIVE );
@@ -1441,34 +1443,241 @@ static void RcHudScaleAbout( float s, float ax, float ay )
 	gl.glMatrixMode( GL_MODELVIEW );
 }
 
+//-----------------------------------------------------------------------------
+// B561 rc_hud_scale_menus: HUD size also grows the in-game screens that take the mouse (the inventory, notes,
+// keypads, the padlock, the phone, puzzles: RcViewportScreens in vgui_TeamFortressViewport.cpp), each part of them
+// as the HUD's, from the screen edge or middle it sits at. VGUI finds the panel under the mouse at the panels' own,
+// unscaled places, so the mouse is taken back through the part under it: the VGUI App's cursor position (slot 13
+// getCursorPos and slot 12 setCursorPos, ReCoF's B298 ones in hw.dll) and the window's mouse moves (slot 40
+// internalCursorMoved). The viewport, the screens and the window's client area all start at the same corner, as
+// RcHudPushMakeCurrent takes them to
+//-----------------------------------------------------------------------------
+int RcViewportScreens( vgui::Panel **list, int max );	// vgui_TeamFortressViewport.cpp
+
+static bool RcHudScreenScaled( vgui::Panel *top )
+{
+	if ( !rc_hud_scale_menus || !rc_hud_scale_menus->value )
+		return false;
+
+	vgui::Panel *list[24];
+	int n = RcViewportScreens( list, 24 );
+	for ( int i = 0; i < n; i++ )
+	{
+		if ( list[i] == top )
+			return true;
+	}
+	return false;
+}
+
+// where a part of the HUD or of a screen grows from, in the viewport's coordinates; false for a part over the whole
+// screen (fades, the overlay, a screen's backdrop), which keeps its size
+static bool RcHudPartAnchor( vgui::Panel *top, vgui::Panel *part, float &ax, float &ay )
+{
+	int tx, ty, x, y, wide, tall;
+	top->getPos( tx, ty );
+	part->getBounds( x, y, wide, tall );
+	x += tx;
+	y += ty;
+
+	int sw = gViewPort->getWide(), st = gViewPort->getTall();
+	if ( wide >= sw * 9 / 10 && tall >= st * 9 / 10 )
+		return false;
+
+	ax = RcHudAnchor( x, wide, sw );
+	ay = RcHudAnchor( y, tall, st );
+	return true;
+}
+
+// the screen HUD size grows that has the mouse: the last visible one of the viewport's children, as VGUI draws them
+static vgui::Panel *RcHudMouseScreen( void )
+{
+	if ( !gViewPort || RcHudScale() <= 1.001f )
+		return NULL;
+
+	for ( int i = gViewPort->getChildCount() - 1; i >= 0; i-- )
+	{
+		vgui::Panel *c = gViewPort->getChild( i );
+		if ( c && c->isVisible() && RcHudScreenScaled( c ) )
+			return c;
+	}
+	return NULL;
+}
+
+// (x, y), in the viewport's coordinates, from where the mouse shows it to where VGUI has it, or back the other way:
+// through the topmost grown part of the screen with the mouse that holds the point, else the screen's middle
+static void RcHudMouseMap( int &x, int &y, bool back )
+{
+	vgui::Panel *screen = RcHudMouseScreen();
+	if ( !screen )
+		return;
+
+	float s = RcHudScale();
+	float ax = gViewPort->getWide() * 0.5f, ay = gViewPort->getTall() * 0.5f;
+
+	for ( int i = screen->getChildCount() - 1; i >= 0; i-- )
+	{
+		vgui::Panel *part = screen->getChild( i );
+		float px, py;
+		if ( !part || !part->isVisible() || !RcHudPartAnchor( screen, part, px, py ) )
+			continue;
+
+		int tx, ty, cx, cy, cw, ct;
+		screen->getPos( tx, ty );
+		part->getBounds( cx, cy, cw, ct );
+		cx += tx;
+		cy += ty;
+
+		float k = back ? 1.0f : s;	// the part where VGUI has it, or where it shows
+		float x0 = px + ( cx - px ) * k, x1 = px + ( cx + cw - px ) * k;
+		float y0 = py + ( cy - py ) * k, y1 = py + ( cy + ct - py ) * k;
+		if ( x >= x0 && x < x1 && y >= y0 && y < y1 )
+		{
+			ax = px;
+			ay = py;
+			break;
+		}
+	}
+
+	float f = back ? s : 1.0f / s;
+	x = (int)floorf( ax + ( x - ax ) * f + 0.5f );
+	y = (int)floorf( ay + ( y - ay ) * f + 0.5f );
+}
+
+typedef void ( __fastcall *RcAppGetCursorPos_t )( void *app, void *edx, int *x, int *y );
+typedef void ( __fastcall *RcAppSetCursorPos_t )( void *app, void *edx, int x, int y );
+typedef void ( __fastcall *RcAppCursorMoved_t )( void *app, void *edx, int x, int y, void *surface );
+
+static RcAppGetCursorPos_t	s_pfnRcAppGetCursorPos;
+static RcAppSetCursorPos_t	s_pfnRcAppSetCursorPos;
+static RcAppCursorMoved_t	s_pfnRcAppCursorMoved;
+static void					**s_ppRcAppVtable;		// the App's vtable while slots 12, 13 and 40 hold these
+
+// the cursor position VGUI asks for (in screen coordinates), taken back to where VGUI has the point the mouse shows
+static void __fastcall RcHudAppGetCursorPos( void *app, void *edx, int *x, int *y )
+{
+	s_pfnRcAppGetCursorPos( app, edx, x, y );
+
+	if ( !gViewPort )
+		return;
+
+	int lx = *x, ly = *y;
+	gViewPort->screenToLocal( lx, ly );
+	int mx = lx, my = ly;
+	RcHudMouseMap( mx, my, false );
+	*x += mx - lx;
+	*y += my - ly;
+}
+
+// a cursor move VGUI asks for (a menu centring it), put where that point shows
+static void __fastcall RcHudAppSetCursorPos( void *app, void *edx, int x, int y )
+{
+	if ( gViewPort )
+	{
+		int lx = x, ly = y;
+		gViewPort->screenToLocal( lx, ly );
+		int mx = lx, my = ly;
+		RcHudMouseMap( mx, my, true );
+		x += mx - lx;
+		y += my - ly;
+	}
+
+	s_pfnRcAppSetCursorPos( app, edx, x, y );
+}
+
+// the window's mouse moves (in the window's client coordinates, the viewport's)
+static void __fastcall RcHudAppCursorMoved( void *app, void *edx, int x, int y, void *surface )
+{
+	RcHudMouseMap( x, y, false );
+	s_pfnRcAppCursorMoved( app, edx, x, y, surface );
+}
+
+// with the surface's hook: the App's three slots, after checking they hold hw.dll code (12 and 13 ReCoF's CDummyApp
+// functions, 40 the jump to vgui.dll's App::internalCursorMoved)
+static void RcHudAppHook( BYTE *lo, BYTE *hi )
+{
+	vgui::App *app = vgui::App::getInstance();
+	if ( !app || s_ppRcAppVtable )
+		return;
+
+	void **vtable = *(void ***)app;
+	static const int slots[3] = { 12, 13, 40 };
+	for ( int i = 0; i < 3; i++ )
+	{
+		if ( (BYTE *)vtable[slots[i]] < lo || (BYTE *)vtable[slots[i]] >= hi )
+		{
+			gEngfuncs.Con_Printf( "rc_hud_scale: the VGUI app is not the engine's, the in-game screens keep their size\n" );
+			return;
+		}
+	}
+
+	DWORD old;
+	if ( !VirtualProtect( &vtable[12], 29 * sizeof( void * ), PAGE_READWRITE, &old ) )
+		return;
+
+	s_pfnRcAppSetCursorPos = (RcAppSetCursorPos_t)vtable[12];
+	s_pfnRcAppGetCursorPos = (RcAppGetCursorPos_t)vtable[13];
+	s_pfnRcAppCursorMoved = (RcAppCursorMoved_t)vtable[40];
+	vtable[12] = (void *)RcHudAppSetCursorPos;
+	vtable[13] = (void *)RcHudAppGetCursorPos;
+	vtable[40] = (void *)RcHudAppCursorMoved;
+	VirtualProtect( &vtable[12], 29 * sizeof( void * ), old, &old );
+	s_ppRcAppVtable = vtable;
+}
+
+static void RcHudAppUnhook( void )
+{
+	if ( !s_ppRcAppVtable )
+		return;
+
+	DWORD old;
+	if ( VirtualProtect( &s_ppRcAppVtable[12], 29 * sizeof( void * ), PAGE_READWRITE, &old ) )
+	{
+		s_ppRcAppVtable[12] = (void *)s_pfnRcAppSetCursorPos;
+		s_ppRcAppVtable[13] = (void *)s_pfnRcAppGetCursorPos;
+		s_ppRcAppVtable[40] = (void *)s_pfnRcAppCursorMoved;
+		VirtualProtect( &s_ppRcAppVtable[12], 29 * sizeof( void * ), old, &old );
+	}
+
+	s_ppRcAppVtable = NULL;
+}
+
 static void __fastcall RcHudPushMakeCurrent( void *surface, void *edx, vgui::Panel *panel, bool useInsets )
 {
 	s_pfnRcPushMakeCurrent( surface, edx, panel, useInsets );
 
-	if ( !panel || !gViewPort || !gViewPort->m_pHUDControl_guess )
+	if ( !panel || !gViewPort )
 		return;
 
 	float s = RcHudScale();
 	if ( s <= 1.001f )
 		return;
 
-	// the HUD's child this panel is or is in; any other panel (menus, notes, the HUD itself) keeps its size
-	CHUDControl *hud = gViewPort->m_pHUDControl_guess;
-	vgui::Panel *top = panel;
-	while ( top && top->getParent() != hud )
+	// the viewport's child this panel is or is in (top: the HUD, a screen, a menu), and top's child it is or is in
+	// (part), which is what grows; top's own drawing, any other panel (menus, the scope) and a screen HUD size does
+	// not grow keep their size
+	vgui::Panel *top = panel, *part = NULL;
+	while ( top && top->getParent() != gViewPort )
+	{
+		part = top;
 		top = top->getParent();
+	}
 
-	// the letterbox's bars and the panels over the whole screen (fades, the overlay) keep theirs too
-	if ( !top || top == hud->m_pLetterboxTop_guess || top == hud->m_pLetterboxBottom_guess )
+	if ( !top || !part )
 		return;
 
-	int x, y, wide, tall;
-	top->getBounds( x, y, wide, tall );
-	int sw = hud->getWide(), st = hud->getTall();
-	if ( wide >= sw * 9 / 10 && tall >= st * 9 / 10 )
+	CHUDControl *hud = gViewPort->m_pHUDControl_guess;
+	if ( top == hud )
+	{
+		// the letterbox's bars keep theirs
+		if ( part == hud->m_pLetterboxTop_guess || part == hud->m_pLetterboxBottom_guess )
+			return;
+	}
+	else if ( !RcHudScreenScaled( top ) )
 		return;
 
-	RcHudScaleAbout( s, RcHudAnchor( x, wide, sw ), RcHudAnchor( y, tall, st ) );
+	float ax, ay;
+	if ( RcHudPartAnchor( top, part, ax, ay ) )
+		RcHudScaleAbout( s, ax, ay );
 }
 
 // once the scale is above 1: the hook into the VGUI surface's vtable, after checking that both slots vgui.dll's
@@ -1506,6 +1715,8 @@ static void RcHudScaleHook( void )
 	vtable[31] = (void *)RcHudPushMakeCurrent;
 	VirtualProtect( &vtable[31], sizeof( void * ), old, &old );
 	s_ppRcPushSlot = &vtable[31];
+
+	RcHudAppHook( lo, hi );	// B561: the mouse on the grown screens
 }
 
 // called from IN_Shutdown: the engine's function back in its slot before client.dll is unloaded
@@ -1522,6 +1733,8 @@ void RcHudScaleShutdown( void )
 	}
 
 	s_ppRcPushSlot = NULL;
+
+	RcHudAppUnhook();	// B561
 }
 
 // the ammo display's sprites, while CHudAmmo::Draw runs: each grown from the screen corner it is drawn in (the
