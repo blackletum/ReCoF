@@ -37,8 +37,8 @@ static int RcWindowMode( const char *text )
 
 inline bool IsWideScreen( int width, int height )
 {
-	// 16:9 or 16:10 is widescreen :)
-	if ( ( width * 9 ) == ( height * 16.0f ) || ( width * 5.0 ) == ( height * 8.0 ) )
+	// 16:9 or 16:10 is widescreen :) ReCoF (B556): and every screen wider than 16:9 (ultrawide)
+	if ( ( width * 9 ) >= ( height * 16.0f ) || ( width * 5.0 ) == ( height * 8.0 ) )
 		return true;
 
 	return false;

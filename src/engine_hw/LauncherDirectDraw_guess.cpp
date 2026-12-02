@@ -79,8 +79,9 @@ static HRESULT WINAPI EnumModesCallback_guess( LPDDSURFACEDESC lpDDSurfaceDesc, 
 	float	ar_guess = (float)x_guess / y_guess;
 	bool	bUse_guess = false;
 
-	// 16:9, 4:3, 5:4 and 16:10 modes only
-	if ( x_guess * 9 == y_guess * 16 || x_guess * 3 == y_guess * 4 || x_guess * 4 == y_guess * 5 || x_guess * 5 == y_guess * 8 )
+	// 16:9, 4:3, 5:4 and 16:10 modes only; ReCoF (B556): and every mode wider than 16:9, the ultrawide ones (2560x1080,
+	// 3440x1440, 32:9), which were left out, so -w 3440 -h 1440 fell back to the first mode of the list
+	if ( x_guess * 9 >= y_guess * 16 || x_guess * 3 == y_guess * 4 || x_guess * 4 == y_guess * 5 || x_guess * 5 == y_guess * 8 )
 		bUse_guess = true;
 
 	int		*pInfo_guess = (int *)lpContext;
