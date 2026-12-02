@@ -73,6 +73,9 @@ private:
 // a row for the option of this cvar, for a page of its own (the mouse and audio pages)
 CRcOptionRow *RcCreateOptionRow( vgui::Panel *parent, const char *cvar, vgui::Panel *target );
 
+// B399, RcTheme.cpp: a 720p layout value at the menus' scale, as the proportional pages' layout files are placed
+int RcUiScaled( int value );
+
 //-----------------------------------------------------------------------------
 // Purpose: the options of one tab
 //-----------------------------------------------------------------------------

@@ -36,14 +36,15 @@ COptionsSubAudio::COptionsSubAudio( vgui::Panel *parent ) : PropertyPage( parent
 
 	LoadControlSettings( "Resource\\OptionsSubAudio.res" );
 
-	// ReCoF: the weapon sounds' pitch (rc_omgbruh_sound), in the empty space under the music volume
+	// ReCoF: the weapon sounds' pitch (rc_omgbruh_sound), in the empty space under the music volume. B558: at the
+	// menus' scale, as the layout file's controls are (B399); in pixels both rows lay over the music volume
 	m_pRcSamePitch = RcCreateOptionRow( this, "rc_omgbruh_sound", this );
 	if ( m_pRcSamePitch )
-		m_pRcSamePitch->SetBounds( 40, 180, 440, 28 );
+		m_pRcSamePitch->SetBounds( RcUiScaled( 40 ), RcUiScaled( 180 ), RcUiScaled( 440 ), RcUiScaled( 28 ) );
 	// B499: the music's loading in the background (rc_music_thread), under it
 	m_pRcMusicThread = RcCreateOptionRow( this, "rc_music_thread", this );
 	if ( m_pRcMusicThread )
-		m_pRcMusicThread->SetBounds( 40, 212, 440, 28 );
+		m_pRcMusicThread->SetBounds( RcUiScaled( 40 ), RcUiScaled( 212 ), RcUiScaled( 440 ), RcUiScaled( 28 ) );
 
 	// multiplayer only mods have no HEV suit
 	if ( ModInfo().IsMultiplayerOnly() )
