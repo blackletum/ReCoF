@@ -23,6 +23,7 @@
 #include "saverestore.h"
 #include "monsters.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "shake.h"
 #include "cdll_dll.h"
 #include "game.h"
@@ -480,6 +481,8 @@ void CInterDoor::EndSequence( void )
 		// the exit depends on the ending the player is heading for
 		if ( !strcmp( STRING( pev->target ), "endingcheck" ) )
 		{
+			RcAchieve_EndingDoor();	// ReCoF (B563): achievements (rc_achieve.cpp)
+
 			char m_szMapName[32];
 
 			strcpy( m_szMapName, STRING( pev->target ) );

@@ -25,6 +25,7 @@
 
 #include "cbase.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "trains.h"
 #include "nodes.h"
 #include "weapons.h"
@@ -406,6 +407,7 @@ struct playervariables
 	char szQuickSel2[128];
 	char szQuickSel3[128];
 	bool m_bFirstDeploy[33];
+	int m_iRcAchieve;	// ReCoF (B563): CBasePlayer's, carried like the rest (the six copies stay alike)
 };
 
 class CCoopLevelChangeManager
@@ -867,6 +869,7 @@ TYPEDESCRIPTION	CBasePlayer::m_playerSaveData[] =
 	DEFINE_FIELD( CBasePlayer, m_flMaxJustJumpedTime, FIELD_TIME ),
 	DEFINE_FIELD( CBasePlayer, m_sCustomObjectives, FIELD_TIME ),
 	DEFINE_FIELD( CBasePlayer, m_bUsedVanNumber, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CBasePlayer, m_iRcAchieve, FIELD_INTEGER ),	// ReCoF (B563)
 };
 
 const char *CBasePlayer::pMorphineInjectionSounds[] =
@@ -1378,6 +1381,7 @@ void LinkUserMessages( void )
 	gmsgCustomGlv = REG_USER_MSG( "CustomGlv", -1 );
 	gmsgPlaySFX = REG_USER_MSG( "PlaySFX", -1 );
 	gmsgSaveHack = REG_USER_MSG( "SaveHack", 1 );
+	gmsgRcAchieve = REG_USER_MSG( "RcAchieve", -1 );	// ReCoF (B563): achievements (rc_achieve.cpp)
 }
 
 LINK_ENTITY_TO_CLASS( player, CBasePlayer );
@@ -5520,6 +5524,8 @@ void CBasePlayer::PostThink()
 			MESSAGE_END();
 		}
 	}
+
+	RcAchieve_Think( this );	// ReCoF (B563): a game with cheats earns no achievements (rc_achieve.cpp)
 
 	// ReCoF (B095): retail cancelled noclip and god mode every frame, even with sv_cheats 1
 	if ( !CVAR_GET_FLOAT( "sv_cheats" ) )
@@ -13879,6 +13885,7 @@ void CBasePlayer::PhoneNumber( int number )
 		if ( number == 911 || number == 112 )
 		{
 			m_bUsedVanNumber = true;
+			RcAchieve_Phone( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 			CMobile *pMobile = GetClassPtr( (CMobile *)m_pActiveItem->pev );
 

@@ -27,6 +27,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "saverestore.h"
 #include "trains.h"			// trigger_camera has train functionality
 #include "gamerules.h"
@@ -2893,6 +2894,7 @@ void CTriggerMultiple :: ActivateMultiTrigger( CBaseEntity *pActivator )
 		extern void RcCoop_MapEvent( CBaseEntity *pEnt, CBaseEntity *pActivator );
 		RcCoop_MapEvent( this, pActivator );	// ReCoF (B483): story co-op's per-map rules (rc_coop.cpp)
 	}
+	RcAchieve_Trigger( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 	SUB_UseTargets( m_hActivator, USE_TOGGLE, 0 );
 
 	if ( pev->message && pActivator->IsPlayer() )

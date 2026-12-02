@@ -24,6 +24,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "monsters.h"
 #include "weapons.h"
 #include "nodes.h"
@@ -1471,6 +1472,7 @@ void CBasePlayerItem::AttachToPlayer ( CBasePlayer *pPlayer )
 	{
 		if ( !( pPlayer->m_iFoundHoodies & 0x80000 ) && !pPlayer->CheckingEndingOrUnlockables( 0x80000, false, false ) )
 			pPlayer->m_iFoundHoodies |= 0x80000;
+		RcAchieve_Axe( pPlayer );	// ReCoF (B563): achievements (rc_achieve.cpp)
 	}
 
 	// the burning flare stays visible

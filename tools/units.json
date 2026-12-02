@@ -678,6 +678,10 @@
         {
           "name": "dlls/rc_svprof",
           "source": "src/dlls/rc_svprof.cpp"
+        },
+        {
+          "name": "dlls/rc_achieve",
+          "source": "src/dlls/rc_achieve.cpp"
         }
       ],
       "toolchain": "msvc1444",
@@ -885,7 +889,8 @@
           "dlls/world",
           "dlls/rc_cheats",
           "dlls/rc_coop",
-          "dlls/rc_svprof"
+          "dlls/rc_svprof",
+          "dlls/rc_achieve"
         ]
       }
     },

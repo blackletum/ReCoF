@@ -96,6 +96,7 @@ public:
 #include "func_break.h"
 #include "shake.h"
 #include "player.h" //LRC - footstep stuff
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "locus.h" //LRC - locus utilities
 #include "movewith.h" //LRC - the DesiredThink system
 #include "studio.h"
@@ -283,6 +284,7 @@ struct playervariables
 	char szQuickSel2[128];
 	char szQuickSel3[128];
 	bool m_bFirstDeploy[33];
+	int m_iRcAchieve;	// ReCoF (B563): CBasePlayer's, carried like the rest (the six copies stay alike)
 };
 
 class CCoopLevelChangeManager
@@ -7794,6 +7796,8 @@ void CCofYesNo::NoActivate( CBaseEntity *pActivator )
 	if ( m_sCvarNo )
 		CVAR_SET_FLOAT( STRING(m_sCvarNo), m_cvarvalueno );
 
+	RcAchieve_No( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
+
 	if ( m_sNoTrigger )
 		FireTargets( STRING(m_sNoTrigger), pActivator, pActivator, USE_TOGGLE, 0 );
 }
@@ -9454,6 +9458,8 @@ void CCofChapter::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE u
 
 	if ( !pActivator->IsPlayer() )
 		return;
+
+	RcAchieve_Chapter( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
@@ -11709,6 +11715,9 @@ void CCoFCredits::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE u
 						pPlayer->SetEndingOrUnlockables( 0x40, false, false, false );
 					}
 
+					// ReCoF (B563): the ending's achievements (rc_achieve.cpp)
+					RcAchieve_Credits( pPlayer, ending, m_iGrade, minutes, ( pev->spawnflags & 2 ) != 0 );
+
 
 
 
@@ -11967,6 +11976,7 @@ void CCoFEnding::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE us
 					break;
 				case 1:
 					pPlayer->m_b_Ending_GivenP345 = true;
+					RcAchieve_Ending( pPlayer, 1 );	// ReCoF (B563): achievements (rc_achieve.cpp)
 					break;
 				case 2:
 					pPlayer->m_b_Ending_DeliveredPackage = true;
@@ -12961,6 +12971,7 @@ void CCoFStats::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE use
 			if ( pPlayer->playerstats.started_from_the_beginning && pPlayer->playerstats.can_unlock_shit && pPlayer->playerstats.doctor_mode )
 			{
 				unlockflags = 0;
+				RcAchieve_DoctorEnd( pPlayer );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 				if ( !pPlayer->CheckingEndingOrUnlockables( 0x1000000, false, false ) )
 					pPlayer->SetEndingOrUnlockables( 0x1000000, false, false, false );
@@ -13188,6 +13199,7 @@ void CCoFLobbyStart::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYP
 		memset( g_pLevelChange->playervariablestruct, 0, sizeof( g_pLevelChange->playervariablestruct ) );
 		memset( g_pLevelChange->playervariablestructstats, 0, sizeof( g_pLevelChange->playervariablestructstats ) );
 	}
+	RcAchieve_LobbyStart();	// ReCoF (B563): the players there start the game, for the achievements
 
 
 
@@ -13253,6 +13265,7 @@ void CCoFCoopStats::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE
 
 
 			pPlayer->SetEndingOrUnlockables( 0, false, false, true );
+			RcAchieve_CoopEnd( pPlayer );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 			MESSAGE_BEGIN( MSG_ALL, gmsgBeatCoop );
 			MESSAGE_END();

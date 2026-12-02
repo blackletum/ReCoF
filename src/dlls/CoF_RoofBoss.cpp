@@ -23,6 +23,7 @@
 #include	"monsters.h"
 #include	"weapons.h"
 #include	"player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 
 extern DLL_GLOBAL short g_sModelIndexNull;
 
@@ -566,6 +567,8 @@ void CRoofBoss :: Killed( entvars_t *pevAttacker, int iGib )
 			CallGibMonster();
 		return;
 	}
+
+	RcAchieve_Boss( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 	CBaseEntity *pAttacker = CBaseEntity::Instance( pevAttacker );
 

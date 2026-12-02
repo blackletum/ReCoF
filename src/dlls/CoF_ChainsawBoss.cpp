@@ -22,6 +22,7 @@
 #include	"monsters.h"
 #include	"schedule.h"
 #include	"player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include	"weapons.h"
 
 // TODO(header): the 1.55 PDB declares CChainsawBoss in cof_chainsawboss.h
@@ -513,6 +514,8 @@ void CChainsawBoss :: Killed( entvars_t *pevAttacker, int iGib )
 			CallGibMonster();
 		return;
 	}
+
+	RcAchieve_Boss( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 	CBaseEntity *pAttacker = CBaseEntity::Instance( pevAttacker );
 

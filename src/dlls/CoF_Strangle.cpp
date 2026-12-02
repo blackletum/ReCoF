@@ -8,6 +8,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "animation.h"
 
 extern int gmsgHealthCap;
@@ -107,6 +108,7 @@ void CCoFStrangle::StrangleThink( void )
 
 						EMIT_SOUND_DYN( m_pPlayer->edict(), CHAN_AUTO, "cutscene/strangle_strangle4.wav", 1, ATTN_NONE, 0, 100 );
 
+						RcAchieve_Strangle();	// ReCoF (B563): achievements (rc_achieve.cpp)
 						FireTargets( STRING( pev->target ), m_pPlayer, m_pPlayer, USE_TOGGLE, 0 );
 						SetThink( NULL );
 						UTIL_Remove( this );

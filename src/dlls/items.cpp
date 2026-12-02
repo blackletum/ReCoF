@@ -25,6 +25,7 @@
 #include "cbase.h"
 #include "weapons.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include "skill.h"
 #include "items.h"
 #include "gamerules.h"
@@ -547,6 +548,7 @@ class CDaveBensonPhillips : public CItem
 				EMIT_SOUND( edict(), CHAN_AUTO, "ambience/really_muschi.wav", 1, ATTN_NONE );
 				UTIL_Remove( this );
 				UTIL_ProMessage( pPlayer, "Congratulations! You got DAVE BENSON PHILLIPS!", 1, false );
+				RcAchieve_Dave( pPlayer );	// ReCoF (B563): achievements (rc_achieve.cpp)
 			}
 		}
 		return FALSE;
