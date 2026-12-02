@@ -370,6 +370,14 @@
       "desc_en": "A circle of this radius, in pixels. 0 has none."
     },
     {
+      "name": "rc_wide_fov",
+      "type": "bool",
+      "default": "1",
+      "group": "Viewmodel",
+      "label_en": "Ultrawide field of view",
+      "desc_en": "On a screen wider than 16:9 (2560x1080, 3440x1440, 32:9) the view shows more at the sides, as a 16:9 screen's view widened, instead of less at the top and bottom. 16:9 and narrower screens are not changed. Options, Graphics, Quality has it too."
+    },
+    {
       "name": "rc_viewmodel_fov",
       "type": "int",
       "default": "0",

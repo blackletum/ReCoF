@@ -786,7 +786,7 @@ void PrepareRenderer( ref_params_t *pparams )
 	CreateAttenuationTextures();
 		
 	VectorCopy (pparams->vieworg, saved_view_orig);
-	viewFrustum.R_SetFrustum (pparams->viewangles, pparams->vieworg, RcVR_Active() ? RcVR_CullViewsize() : pparams->viewsize);	// ReCoF VR: an eye's frustum
+	viewFrustum.R_SetFrustum (pparams->viewangles, pparams->vieworg, RcVR_Active() ? RcVR_CullViewsize() : RcViewCullSize( pparams->viewsize ) );	// ReCoF VR: an eye's frustum
 
 	// i'd like to draw world here, but engine will erase
 	// depth buffer after CalcRefDef returns :(

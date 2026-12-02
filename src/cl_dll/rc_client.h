@@ -67,6 +67,11 @@ void RcViewmodelOffset( float *origin, const float *forward, const float *right,
 // rc_viewmodel_fov (called around the studio draws of the weapon model and of the left hand item); End undoes
 // what Begin did when Begin returned 1
 int RcViewmodelFovBegin( void );
+
+// B557 rc_wide_fov: the view fov for the engine (CHud::UpdateClientData), widened on a screen wider than 16:9, and
+// the client renderer's culling size for it (gl_renderer.cpp)
+float RcViewFov( float fov );
+float RcViewCullSize( float viewsize );
 void RcViewmodelFovEnd( int on );
 
 // B318 rc_omgbruh_sound: the playback speed of a weapon sound played by irrKlang (called from mp3.cpp)

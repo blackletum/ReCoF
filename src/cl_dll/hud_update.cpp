@@ -31,6 +31,7 @@ float in_fov;
 extern void HUD_SetCmdBits( int bits );
 
 extern cvar_t *cl_fovmultiplier;
+float RcViewFov( float fov );	// ReCoF (B557), rc_client.cpp
 
 int CHud::UpdateClientData(client_data_t *cdata, float time)
 {
@@ -43,7 +44,7 @@ int CHud::UpdateClientData(client_data_t *cdata, float time)
 
 	Think();
 
-	cdata->fov = m_flFOV * cl_fovmultiplier->value;//m_iFOV; buz
+	cdata->fov = RcViewFov( m_flFOV * cl_fovmultiplier->value );//m_iFOV; buz. ReCoF (B557): rc_wide_fov
 
 	// ReCoF VR: the engine culls with this field of view: wide enough for a headset's eye
 	if ( RcVR_Active() )
