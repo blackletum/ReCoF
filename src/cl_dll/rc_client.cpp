@@ -1579,6 +1579,53 @@ void RcRawMouseShutdown( void )
 	s_iRawMode = 0;
 }
 
+// B555: a Korean, Japanese or Chinese IME that is on in the game window takes the game's mouse clicks too and shows
+// the Windows cursor again, at every click, at the window's center where the game keeps it: the engine hides it once
+// when the game takes the mouse and leaves the cursor messages alone after that (retail too). Called from
+// IN_ActivateMouse (1) and IN_DeactivateMouse (0): the game window has no IME while the game has the mouse, and gets
+// its own back for the menus and the console, where text is typed
+void RcImeGame( int bGame )
+{
+	typedef BOOL ( WINAPI *RcImmAssociateContextEx_t )( HWND, void *, DWORD );
+	static RcImmAssociateContextEx_t s_pfnImm;
+	static int s_bImmTried;
+	static HWND s_hImeWnd;
+	static int s_iImeGame = -1;
+	HWND hWnd = NULL;
+	DWORD pid;
+
+	if ( !s_bImmTried )
+	{
+		HMODULE hImm = LoadLibraryA( "imm32.dll" );
+
+		s_bImmTried = 1;
+		if ( hImm )
+			s_pfnImm = (RcImmAssociateContextEx_t)GetProcAddress( hImm, "ImmAssociateContextEx" );
+	}
+
+	if ( !s_pfnImm )
+		return;
+
+	// a video mode restart makes a new window, with its IME back
+	if ( bGame == s_iImeGame && s_hImeWnd && IsWindow( s_hImeWnd ) )
+		return;
+
+	// the engine's window class (sys_sdlwind.cpp); skip another game's window
+	while ( ( hWnd = FindWindowExA( NULL, hWnd, "Valve001", NULL ) ) != NULL )
+	{
+		if ( GetWindowThreadProcessId( hWnd, &pid ) && pid == GetCurrentProcessId() )
+			break;
+	}
+
+	if ( !hWnd )
+		return;
+
+	// no input context for the game; IACE_DEFAULT (0x10) gives the window its own back
+	s_pfnImm( hWnd, NULL, bGame ? 0 : 0x10 );
+	s_hImeWnd = hWnd;
+	s_iImeGame = bGame;
+}
+
 //-----------------------------------------------------------------------------
 // B318 rc_omgbruh_sound: the weapon sounds that irrKlang plays (mp3.cpp CMP3::PlaySFX_guess) get a random playback
 // speed between 0.9 and 1.1, which also moves their pitch at every shot. 1 plays every shot as recorded, which

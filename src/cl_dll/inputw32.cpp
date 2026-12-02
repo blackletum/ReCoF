@@ -189,6 +189,8 @@ IN_ActivateMouse
 */
 void DLLEXPORT IN_ActivateMouse (void)
 {
+	RcImeGame( 1 );	// ReCoF (B555): no IME while the game has the mouse
+
 	if (mouseinitialized)
 	{
 		// ReCoF (B184): with rc_rawinput the Windows mouse settings are left alone (raw counts ignore them)
@@ -206,6 +208,8 @@ IN_DeactivateMouse
 */
 void DLLEXPORT IN_DeactivateMouse (void)
 {
+	RcImeGame( 0 );	// ReCoF (B555)
+
 	if (mouseinitialized)
 	{
 		if (restore_spi)

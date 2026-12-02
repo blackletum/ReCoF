@@ -80,6 +80,7 @@ int RcRawInputOn( void );
 void RcRawMouseReset( void );
 void RcRawMouse( int *mx, int *my );
 void RcRawMouseShutdown( void );
+void RcImeGame( int bGame );	// B555
 
 // B304 rc_vsync: sets the swap interval when rc_vsync or the GL context changes (called from HUD_Frame)
 void RcVsyncFrame( void );
