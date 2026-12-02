@@ -198,6 +198,8 @@ static const RcOption s_RcOptions[] =
 	{ "hud_general", "rc_hud_scale", RC_LIST, "HUD size", "1", 0, 0,
 		"Original=1|Automatic=0|125%=1.25|150%=1.5|175%=1.75|200%=2|250%=2.5|300%=3",
 		"A larger HUD on large screens: the health and stamina bars, hints, messages and ammo. Automatic grows it above 1080 lines." },
+	{ "hud_general", "rc_hud_scale_menus", RC_BOOL, "In-game screens too", "1", 0, 0, NULL,	// B561
+		"HUD size also grows the inventory, notes, keypads, the phone and the puzzles." },
 
 	// HUD, Crosshair
 	{ "hud_crosshair", "rc_crosshair", RC_BOOL, "Cry of Fear crosshair", "1", 0, 0, NULL,
