@@ -25,6 +25,7 @@ void RcSteamNet_Invite( RcSteamPrint_t pfnPrint );
 
 // the Steam name of the account playing (NULL without Steam)
 const char *RcSteamNet_PersonaName( void );
+unsigned long long RcSteamNet_SelfId( void );	// B562: the account's 64-bit Steam ID, 0 without Steam
 
 // a friend's Join Game or accepted invite reaches pfnJoin with the host's connect value; Pump runs Steam's
 // callbacks of client.dll's connection every frame

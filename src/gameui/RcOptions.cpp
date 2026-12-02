@@ -200,6 +200,8 @@ static const RcOption s_RcOptions[] =
 		"A larger HUD on large screens: the health and stamina bars, hints, messages and ammo. Automatic grows it above 1080 lines." },
 	{ "hud_general", "rc_hud_scale_menus", RC_BOOL, "In-game screens too", "1", 0, 0, NULL,	// B561
 		"HUD size also grows the inventory, notes, keypads, the phone and the puzzles." },
+	{ "hud_general", "rc_achievement_popup", RC_BOOL, "Achievement popups", "1", 0, 0, NULL,	// B562
+		"A popup in the top right corner when you unlock an achievement. Off still keeps them." },
 
 	// HUD, Crosshair
 	{ "hud_crosshair", "rc_crosshair", RC_BOOL, "Cry of Fear crosshair", "1", 0, 0, NULL,
