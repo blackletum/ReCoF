@@ -22,6 +22,8 @@
 
 using namespace vgui;
 
+int RcUiScaled( int value );	// ReCoF (B399), RcTheme.cpp
+
 // ReCoF (B305): the display mode a row of the Windowed list stands for: 0 full screen, 1 a window, 2 a borderless
 // window (ScreenWindowed in the registry, hw.dll sys_getmodes.cpp)
 static int RcWindowMode( const char *text )
@@ -96,7 +98,7 @@ COptionsSubVideo::COptionsSubVideo( vgui::Panel *parent ) : PropertyPage( parent
 	// ReCoF (B304): rc_vsync, in the empty right column next to the window mode; the layout file does not
 	// know it, so it is placed here. The page listens to it, so a change turns on the Apply button
 	m_pVsync = new CCvarToggleCheckButton( this, "RcVsync", "Vertical sync", "rc_vsync" );
-	m_pVsync->SetBounds( 248, 50, 200, 24 );
+	m_pVsync->SetBounds( RcUiScaled( 248 ), RcUiScaled( 50 ), RcUiScaled( 200 ), RcUiScaled( 24 ) );	// B558: at the menus' scale
 	m_pVsync->AddActionSignalTarget( this );
 
 	PrepareResolutionList();

@@ -46,10 +46,11 @@ COptionsSubMouse::COptionsSubMouse( vgui::Panel *parent ) : PropertyPage( parent
 
 	LoadControlSettings( "Resource\\OptionsSubMouse.res" );
 
-	// ReCoF: raw mouse input (rc_rawinput), in the empty space under the sensitivity slider
+	// ReCoF: raw mouse input (rc_rawinput), in the empty space under the sensitivity slider. B558: at the menus' scale,
+	// as the layout file's controls are (B399); in pixels it lay over the slider on a screen taller than 720
 	m_pRcRawInput = RcCreateOptionRow( this, "rc_rawinput", this );
 	if ( m_pRcRawInput )
-		m_pRcRawInput->SetBounds( 40, 250, 440, 28 );
+		m_pRcRawInput->SetBounds( RcUiScaled( 40 ), RcUiScaled( 250 ), RcUiScaled( 440 ), RcUiScaled( 28 ) );
 
 	float sensitivity = engine->pfnGetCvarFloat( "sensitivity" );
 
