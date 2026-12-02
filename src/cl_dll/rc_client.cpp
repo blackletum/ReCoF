@@ -55,6 +55,7 @@ static int			s_bRawFailed;		// raw input: a window, the thread or the registrati
 static int			s_bRawRInput;		// raw input: RInput.dll is loaded and has the raw mouse
 static volatile LONG	s_lRawDX, s_lRawDY;	// raw input: mouse counts since the last mouse move
 static cvar_t		*rc_viewmodel_fov;
+static cvar_t		*rc_wide_fov;		// B557
 static cvar_t		*rc_viewmodel_ofs_forward;
 static cvar_t		*rc_viewmodel_ofs_right;
 static cvar_t		*rc_viewmodel_ofs_up;
@@ -973,6 +974,7 @@ void RcClient_Init( void )
 	rc_omgbruh_sound = gEngfuncs.pfnRegisterVariable( "rc_omgbruh_sound", "0", FCVAR_ARCHIVE );	// B318
 
 	rc_viewmodel_fov = gEngfuncs.pfnRegisterVariable( "rc_viewmodel_fov", "0", FCVAR_ARCHIVE );
+	rc_wide_fov = gEngfuncs.pfnRegisterVariable( "rc_wide_fov", "1", FCVAR_ARCHIVE );	// B557
 	rc_viewmodel_ofs_forward = gEngfuncs.pfnRegisterVariable( "rc_viewmodel_ofs_forward", "0", FCVAR_ARCHIVE );
 	rc_viewmodel_ofs_right = gEngfuncs.pfnRegisterVariable( "rc_viewmodel_ofs_right", "0", FCVAR_ARCHIVE );
 	rc_viewmodel_ofs_up = gEngfuncs.pfnRegisterVariable( "rc_viewmodel_ofs_up", "0", FCVAR_ARCHIVE );
@@ -1282,6 +1284,47 @@ void RcViewmodelOffset( float *origin, const float *forward, const float *right,
 }
 
 //-----------------------------------------------------------------------------
+// B557 rc_wide_fov: the engine keeps the horizontal field of view at the fov on every screen shape, so a screen
+// wider than 16:9 saw less at the top and bottom than a 16:9 one (fov 90 at 3440x1440: 45 degrees from top to
+// bottom, against 59 at 16:9). With 1 such a screen gets a 16:9 screen's view, widened at the sides; 16:9 and
+// narrower screens keep the fov as it is. 0 is the engine's way
+//-----------------------------------------------------------------------------
+static float s_flRcViewFov = 90;	// the last view fov the engine was given
+
+static float RcWideFov( float fov )
+{
+	if ( !rc_wide_fov || !rc_wide_fov->value || ScreenWidth <= 0 || ScreenHeight <= 0 || fov <= 0 || fov >= 179 )
+		return fov;
+
+	float wide = (float)ScreenWidth / ScreenHeight * 9.0f / 16.0f;
+
+	if ( wide <= 1.005f )
+		return fov;	// 16:9 (1366x768 too) or narrower
+
+	return atan( tan( fov * M_PI / 360.0 ) * wide ) * 360.0 / M_PI;
+}
+
+// called from CHud::UpdateClientData with the fov the engine draws the view with
+float RcViewFov( float fov )
+{
+	fov = RcWideFov( fov );
+	s_flRcViewFov = fov;
+	return fov;
+}
+
+// the client renderer culls the world with the refdef's viewsize (120) across and three quarters of it up and down
+// (FrustumCheck::R_SetFrustum); a view wider than that gets a box as wide, so the edges of the screen keep the world
+float RcViewCullSize( float viewsize )
+{
+	float size = s_flRcViewFov + 10;
+
+	if ( size > 170 )
+		size = 170;
+
+	return size > viewsize ? size : viewsize;
+}
+
+//-----------------------------------------------------------------------------
 // rc_viewmodel_fov draws the weapon model and the left hand item with this horizontal field of view instead of
 // the view's, as BunnymodXT's bxt_viewmodel_fov does (0 keeps the view's). The engine's projection is a
 // symmetric frustum, so only its x and y scales change; the depth stays as the engine set it
@@ -1291,7 +1334,7 @@ int RcViewmodelFovBegin( void )
 	if ( !rc_viewmodel_fov || rc_viewmodel_fov->value <= 0 || !gl.IsGLAllowed() )
 		return 0;
 
-	float fov = rc_viewmodel_fov->value;
+	float fov = RcWideFov( rc_viewmodel_fov->value );	// B557: the weapon as on a 16:9 screen
 
 	if ( fov > 170 )
 		fov = 170;

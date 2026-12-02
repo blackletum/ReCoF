@@ -152,6 +152,8 @@ static const RcOption s_RcOptions[] =
 		"Finer shine, for faster graphics cards." },
 	{ "gfx_quality", "cl_propdistance", RC_BOOL, "Fade distant props", "0", 0, 0, NULL,
 		"Props far away are not drawn, which can help a slow computer." },
+	{ "gfx_quality", "rc_wide_fov", RC_BOOL, "Ultrawide field of view", "1", 0, 0, NULL,	// B557
+		"A screen wider than 16:9 shows more at the sides, not less at the top and bottom." },
 
 	// Graphics, Performance
 	{ "gfx_performance", "rc_worldbatch", RC_BOOL, "Faster world drawing", "1", 0, 0, NULL,

@@ -785,7 +785,7 @@ void PrepareRenderer( ref_params_t *pparams )
 	CreateAttenuationTextures();
 		
 	VectorCopy (pparams->vieworg, saved_view_orig);
-	viewFrustum.R_SetFrustum (pparams->viewangles, pparams->vieworg, pparams->viewsize);
+	viewFrustum.R_SetFrustum (pparams->viewangles, pparams->vieworg, RcViewCullSize( pparams->viewsize ) );
 
 	// i'd like to draw world here, but engine will erase
 	// depth buffer after CalcRefDef returns :(
