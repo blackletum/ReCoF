@@ -46,7 +46,7 @@ typedef struct vmode_s
 	int			bpp;
 } vmode_t;
 
-#define MAX_MODES	32
+#define MAX_MODES	64	// ReCoF (B556): 32, and the largest modes, listed last, were cut once more modes came in
 
 // what QGL_D3DShared hands to the OpenGL to Direct3D wrapper (opengl2d3d)
 typedef struct tagD3DGlobals
