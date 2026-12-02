@@ -25,6 +25,11 @@ void RcCoopMenu_SetPos( int x, int y, int wide, int tall );	// B429: and its cli
 void RcCoopMenu_Show( bool bShow );
 void RcCoopMenu_Solve( void );
 void RcCoopMenu_Reset( void );
+void RcAchMenu_Create( CGameMenu *pMenu, int x, int y, int wide, int tall );	// ReCoF (B564), rc_achieve.cpp
+void RcAchMenu_SetPos( int x, int y, int wide, int tall );
+void RcAchMenu_Show( bool bShow );
+void RcAchMenu_Solve( void );
+void RcAchMenu_Reset( void );
 void RcMainMenu_Create( CGameMenu *pMenu );	// ReCoF (B405), rc_mainmenu.cpp
 void RcMainMenu_Apply( bool bItems );
 void RcMainMenu_Solve( void );
@@ -137,22 +142,22 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 
 	m_pNewGame_guess = new CRcImagePanel( m_pNewGameImage_guess );
 	m_pNewGame_guess->setParent( this );
-	m_pNewGame_guess->setPos( x, y - tall * 11 );
+	m_pNewGame_guess->setPos( x, y - tall * 12 );
 	m_pNewGame_guess->setVisible( true );
 
 	m_pLoadGame_guess = new CRcImagePanel( m_pLoadGameImage_guess );
 	m_pLoadGame_guess->setParent( this );
-	m_pLoadGame_guess->setPos( x, y - tall * 10 );
+	m_pLoadGame_guess->setPos( x, y - tall * 11 );
 	m_pLoadGame_guess->setVisible( true );
 
 	m_pCustom_guess = new CRcImagePanel( m_pCustomImage_guess );
 	m_pCustom_guess->setParent( this );
-	m_pCustom_guess->setPos( x, y - tall * 9 );
+	m_pCustom_guess->setPos( x, y - tall * 10 );
 	m_pCustom_guess->setVisible( true );
 
 	m_pJoinServer_guess = new CRcImagePanel( m_pJoinServerImage_guess );
 	m_pJoinServer_guess->setParent( this );
-	m_pJoinServer_guess->setPos( x, y - tall * 8 );
+	m_pJoinServer_guess->setPos( x, y - tall * 9 );
 	m_pJoinServer_guess->setVisible( false );	// ReCoF (B497)
 
 	m_pOptions_guess = new CRcImagePanel( m_pOptionsImage_guess );
@@ -162,12 +167,12 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 
 	m_pLanguage_guess = new CRcImagePanel( m_pLanguageImage_guess );
 	m_pLanguage_guess->setParent( this );
-	m_pLanguage_guess->setPos( x, y - tall * 7 );
+	m_pLanguage_guess->setPos( x, y - tall * 8 );
 	m_pLanguage_guess->setVisible( true );
 
 	m_pUnlockables_guess = new CRcImagePanel( m_pUnlockablesImage_guess );
 	m_pUnlockables_guess->setParent( this );
-	m_pUnlockables_guess->setPos( x, y - tall * 6 );
+	m_pUnlockables_guess->setPos( x, y - tall * 7 );
 	m_pUnlockables_guess->setVisible( true );
 
 	m_pExtras_guess = new CRcImagePanel( m_pExtrasImage_guess );
@@ -177,7 +182,7 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 
 	m_pHostServer_guess = new CRcImagePanel( m_pHostServerImage_guess );
 	m_pHostServer_guess->setParent( this );
-	m_pHostServer_guess->setPos( x, y - tall * 7 );
+	m_pHostServer_guess->setPos( x, y - tall * 8 );
 	m_pHostServer_guess->setVisible( false );	// ReCoF (B497)
 
 	m_pQuit_guess = new CRcImagePanel( m_pQuitImage_guess );
@@ -185,19 +190,19 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 	m_pQuit_guess->setPos( x, y - tall * 3 );
 	m_pQuit_guess->setVisible( true );
 
-	m_pNewGameButton_guess = new ColorButton( "", x, y - tall * 11, wide, tall, false, true );
+	m_pNewGameButton_guess = new ColorButton( "", x, y - tall * 12, wide, tall, false, true );
 	m_pNewGameButton_guess->setParent( this );
 	m_pNewGameButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 1 ) );
 
-	m_pLoadGameButton_guess = new ColorButton( "", x, y - tall * 10, wide, tall, false, true );
+	m_pLoadGameButton_guess = new ColorButton( "", x, y - tall * 11, wide, tall, false, true );
 	m_pLoadGameButton_guess->setParent( this );
 	m_pLoadGameButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 2 ) );
 
-	m_pCustomButton_guess = new ColorButton( "", x, y - tall * 9, wide, tall, false, true );
+	m_pCustomButton_guess = new ColorButton( "", x, y - tall * 10, wide, tall, false, true );
 	m_pCustomButton_guess->setParent( this );
 	m_pCustomButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 3 ) );
 
-	m_pJoinServerButton_guess = new ColorButton( "", x, y - tall * 8, wide, tall, false, true );
+	m_pJoinServerButton_guess = new ColorButton( "", x, y - tall * 9, wide, tall, false, true );
 	m_pJoinServerButton_guess->setParent( this );
 	m_pJoinServerButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 4 ) );
 
@@ -205,11 +210,11 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 	m_pOptionsButton_guess->setParent( this );
 	m_pOptionsButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 5 ) );
 
-	m_pLanguageButton_guess = new ColorButton( "", x, y - tall * 7, wide, tall, false, true );
+	m_pLanguageButton_guess = new ColorButton( "", x, y - tall * 8, wide, tall, false, true );
 	m_pLanguageButton_guess->setParent( this );
 	m_pLanguageButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 6 ) );
 
-	m_pUnlockablesButton_guess = new ColorButton( "", x, y - tall * 6, wide, tall, false, true );
+	m_pUnlockablesButton_guess = new ColorButton( "", x, y - tall * 7, wide, tall, false, true );
 	m_pUnlockablesButton_guess->setParent( this );
 	m_pUnlockablesButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 7 ) );
 
@@ -217,7 +222,7 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 	m_pExtrasButton_guess->setParent( this );
 	m_pExtrasButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 8 ) );
 
-	m_pHostServerButton_guess = new ColorButton( "", x, y - tall * 7, wide, tall, false, true );
+	m_pHostServerButton_guess = new ColorButton( "", x, y - tall * 8, wide, tall, false, true );
 	m_pHostServerButton_guess->setParent( this );
 	m_pHostServerButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 9 ) );
 
@@ -225,7 +230,9 @@ CGameMenu::CGameMenu() : Panel( 0, 0, ScreenWidth, ScreenHeight )
 	m_pQuitButton_guess->setParent( this );
 	m_pQuitButton_guess->addActionSignal( new CGameMenuHandler_Command( this, 10 ) );
 
-	RcCoopMenu_Create( this, x, y - tall * 8, wide, tall );	// ReCoF (B393); B497: in Join Server's row
+	RcCoopMenu_Create( this, x, y - tall * 9, wide, tall );	// ReCoF (B393); B497: in Join Server's row
+	// ReCoF (B564): Achievements under Unlockables; the rows above it moved up one (thirteen rows, RcMenuScale)
+	RcAchMenu_Create( this, x, y - tall * 6, wide, tall );
 
 	// ReCoF (B497): the Co-op lobby hosts every co-op game and lists the servers, so Join Server and Host Server
 	// are no longer shown; the rows under them moved up two places, the column still starts under the logo
@@ -367,6 +374,7 @@ void CGameMenu::ActionSignal( int cmd )
 		m_pCancelButton_guess->setVisible( true );
 		m_pCampaignList_guess->setVisible( true );
 		RcCoopMenu_Show( false );	// ReCoF (B393)
+		RcAchMenu_Show( false );	// ReCoF (B564)
 		RcMainMenu_Apply( false );	// ReCoF (B405)
 		gEngfuncs.pfnPlaySoundByName( "ui/3d_click.wav", 0.5 );
 
@@ -441,6 +449,7 @@ void CGameMenu::ActionSignal( int cmd )
 		m_pCancelButton_guess->setVisible( false );
 		m_pCampaignList_guess->setVisible( false );
 		RcCoopMenu_Show( true );	// ReCoF (B393)
+		RcAchMenu_Show( true );	// ReCoF (B564)
 		RcMainMenu_Apply( true );	// ReCoF (B405)
 		gEngfuncs.pfnPlaySoundByName( "ui/3d_click.wav", 0.5 );
 
@@ -494,6 +503,7 @@ int MsgGameMenu_guess( const char *pszName, int iSize, void *pbuf )
 		gViewPort->m_pGameMenu_guess->m_pHostServer_guess->setImage( vgui_LoadTGACached( "gfx/vgui/menu/hserver.tga" ) );
 		gViewPort->m_pGameMenu_guess->m_pQuit_guess->setImage( vgui_LoadTGACached( "gfx/vgui/menu/quit.tga" ) );
 		RcCoopMenu_Reset();	// ReCoF (B393)
+		RcAchMenu_Reset();	// ReCoF (B564)
 
 		gViewPort->m_pGameMenu_guess->setVisible( true );
 		gViewPort->UpdateCursorState();
@@ -628,29 +638,30 @@ void CGameMenu::ResetButtonPositions_guess()
 
 	m_pLogoImage_guess->getSize( logoWide, logoTall );
 
-	m_pNewGame_guess->setPos( x, y - tall * 11 );
-	m_pLoadGame_guess->setPos( x, y - tall * 10 );
-	m_pCustom_guess->setPos( x, y - tall * 9 );
-	m_pJoinServer_guess->setPos( x, y - tall * 8 );
+	m_pNewGame_guess->setPos( x, y - tall * 12 );
+	m_pLoadGame_guess->setPos( x, y - tall * 11 );
+	m_pCustom_guess->setPos( x, y - tall * 10 );
+	m_pJoinServer_guess->setPos( x, y - tall * 9 );
 	m_pOptions_guess->setPos( x, y - tall * 4 );
-	m_pLanguage_guess->setPos( x, y - tall * 7 );
-	m_pUnlockables_guess->setPos( x, y - tall * 6 );
+	m_pLanguage_guess->setPos( x, y - tall * 8 );
+	m_pUnlockables_guess->setPos( x, y - tall * 7 );
 	m_pExtras_guess->setPos( x, y - tall * 5 );
-	m_pHostServer_guess->setPos( x, y - tall * 7 );
+	m_pHostServer_guess->setPos( x, y - tall * 8 );
 	m_pQuit_guess->setPos( x, y - tall * 3 );
-	RcCoopMenu_SetPos( x, y - tall * 8, wide, tall );	// ReCoF (B393, B497)
+	RcCoopMenu_SetPos( x, y - tall * 9, wide, tall );	// ReCoF (B393, B497)
+	RcAchMenu_SetPos( x, y - tall * 6, wide, tall );	// ReCoF (B564)
 
 	// ReCoF (B429): the click areas and the logos were placed once, when the menu was made: after a resolution
 	// change (or a new rc_menu_scale) the pictures moved and a click on one of them hit nothing
-	m_pNewGameButton_guess->setBounds( x, y - tall * 11, wide, tall );
-	m_pLoadGameButton_guess->setBounds( x, y - tall * 10, wide, tall );
-	m_pCustomButton_guess->setBounds( x, y - tall * 9, wide, tall );
-	m_pJoinServerButton_guess->setBounds( x, y - tall * 8, wide, tall );
+	m_pNewGameButton_guess->setBounds( x, y - tall * 12, wide, tall );
+	m_pLoadGameButton_guess->setBounds( x, y - tall * 11, wide, tall );
+	m_pCustomButton_guess->setBounds( x, y - tall * 10, wide, tall );
+	m_pJoinServerButton_guess->setBounds( x, y - tall * 9, wide, tall );
 	m_pOptionsButton_guess->setBounds( x, y - tall * 4, wide, tall );
-	m_pLanguageButton_guess->setBounds( x, y - tall * 7, wide, tall );
-	m_pUnlockablesButton_guess->setBounds( x, y - tall * 6, wide, tall );
+	m_pLanguageButton_guess->setBounds( x, y - tall * 8, wide, tall );
+	m_pUnlockablesButton_guess->setBounds( x, y - tall * 7, wide, tall );
 	m_pExtrasButton_guess->setBounds( x, y - tall * 5, wide, tall );
-	m_pHostServerButton_guess->setBounds( x, y - tall * 7, wide, tall );
+	m_pHostServerButton_guess->setBounds( x, y - tall * 8, wide, tall );
 	m_pQuitButton_guess->setBounds( x, y - tall * 3, wide, tall );
 	logoWide = RcMenuScaled( logoWide );
 	logoTall = RcMenuScaled( logoTall );
@@ -719,6 +730,7 @@ void CGameMenu::setVisible( bool state )
 		m_pCancelButton_guess->setVisible( false );
 		m_pCampaignList_guess->setVisible( false );
 		RcCoopMenu_Show( true );	// ReCoF (B393)
+		RcAchMenu_Show( true );	// ReCoF (B564)
 		RcMainMenu_Apply( true );	// ReCoF (B405)
 		gEngfuncs.pfnPlaySoundByName( "ui/3d_click.wav", 0.5 );
 
@@ -739,6 +751,7 @@ void CGameMenu::solve()
 	m_pLogoImage_guess->setColor( Color( 255, 255, 255, gEngfuncs.pfnRandomLong( 0, 50 ) ) );
 
 	RcCoopMenu_Solve();	// ReCoF (B393)
+	RcAchMenu_Solve();	// ReCoF (B564)
 	RcMainMenu_Solve();	// ReCoF (B405)
 
 	if ( m_pNewGameButton_guess->isArmed() )

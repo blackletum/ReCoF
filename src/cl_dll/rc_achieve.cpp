@@ -16,6 +16,9 @@
 #include "demo_api.h"
 #include "vgui_TeamFortressViewport.h"
 #include "rc_ui.h"
+#include "GameMenu_guess.h"
+#include "rc_vgui1.h"
+#include "..\game_shared\vgui_loadtga.h"
 #include "rc_steamnet.h"
 #include "rc_client.h"
 #include "rc_version.h"
@@ -713,10 +716,13 @@ static void RcAchQueue( const char *name )
 	s_nRcQueue++;
 }
 
+static void RcAchMenu_Frame( void );
+
 void RcAchieve_Frame( void )
 {
 	if ( !gViewPort )
 		return;
+	RcAchMenu_Frame();	// B564
 	if ( s_pRcToast && s_pRcToastParent != gViewPort )
 	{
 		// a new viewport (a video mode change): the old one took the popup with it
@@ -887,12 +893,604 @@ static void RcAchTest_f( void )
 }
 #endif
 
+//-----------------------------------------------------------------------------
+// B564: the Achievements screen, from the main menu's entry or rc_achievements: the count and a bar, the categories
+// on the left, the chosen category's achievements on the right. A hidden one shows as "Hidden achievement" until it
+// is unlocked; a description of ??? stays unknown after it
+//-----------------------------------------------------------------------------
+static const char *s_pszRcAchSkill[5] = { "", "Easy", "Normal", "Hard", "Nightmare" };
+
+enum { RC_ACH_CLOSE = 1, RC_ACH_OPEN = 2, RC_ACH_CAT = 100 };
+
+static const RcAchGot_t *RcAchGot( const char *id )
+{
+	for ( int i = 0; i < s_nRcGot; i++ )
+	{
+		if ( !strcmp( s_RcGot[i].id, id ) )
+			return &s_RcGot[i];
+	}
+	return NULL;
+}
+
+// the unlocked ones of the list, of a category (-1 all) and how many it has
+static int RcAchCount( int cat, int *pAll )
+{
+	int got = 0, all = 0;
+	for ( int i = 0; i < s_nRcDef; i++ )
+	{
+		if ( cat >= 0 && s_RcDef[i].cat != cat )
+			continue;
+		all++;
+		if ( RcAchGot( s_RcDef[i].id ) )
+			got++;
+	}
+	if ( pAll )
+		*pAll = all;
+	return got;
+}
+
+// the screen's painted parts: text in the rc_ui fonts, filled boxes
+class CRcAchPaint : public vgui::Panel
+{
+public:
+	CRcAchPaint() : vgui::Panel( 0, 0, 10, 10 ) { setBgColor( 0, 0, 0, 255 ); }
+	virtual void paintBackground() {}
+
+protected:
+	// align 0 left, 1 centred in wide, 2 right in wide
+	void Text( int font, const RcUiColor &c, int x, int y, const char *text, int align, int wide )
+	{
+		vgui::Font *pFont = RcUiFont( font );
+		int tw = 0, tt = 0;
+		if ( align )
+			pFont->getTextSize( text, tw, tt );
+		if ( align == 1 )
+			x += ( wide - tw ) / 2;
+		else if ( align == 2 )
+			x += wide - tw;
+		drawSetTextFont( pFont );
+		drawSetTextColor( c.r, c.g, c.b, 255 - c.a );
+		drawSetTextPos( x, y );
+		drawPrintText( text, strlen( text ) );
+	}
+
+	void Fill( const RcUiColor &c, int x0, int y0, int x1, int y1 )
+	{
+		drawSetColor( c.r, c.g, c.b, 255 - c.a );
+		drawFilledRect( x0, y0, x1, y1 );
+	}
+};
+
+// the count, the bar and what is wrong with the file, if anything
+class CRcAchHead : public CRcAchPaint
+{
+public:
+	virtual void paint()
+	{
+		int wide, tall, all = 0;
+		getSize( wide, tall );
+		int got = RcAchCount( -1, &all );
+		char sz[96];
+		_snprintf( sz, sizeof( sz ), "%d of %d unlocked", got, all );
+		sz[sizeof( sz ) - 1] = 0;
+		Text( RCF_BODY, RCC_HI, 0, 0, sz, 0, wide );
+
+		const char *pszNote = NULL;
+		if ( !s_ulRcSid )
+			pszNote = "No Steam account: achievements are not kept";
+		else if ( s_iRcFile == RCACH_BAD )
+			pszNote = "The file was changed by hand and does not count";
+		else if ( !RC_ACHIEVE_OFFICIAL )
+			pszNote = "Unofficial build: kept apart from the real ones";
+		if ( pszNote )
+			Text( RCF_LABEL, RCC_ACCENT, 0, RcUiS( 2 ), pszNote, 2, wide );
+
+		int y = RcUiS( 30 ), h = RcUiS( 6 ) > 3 ? RcUiS( 6 ) : 3;
+		Fill( RCC_INPUT, 0, y, wide, y + h );
+		if ( all && got )
+		{
+			Fill( RCC_FILL, 0, y, wide * got / all, y + h );
+		}
+	}
+};
+
+// the rows of one category
+class CRcAchList : public CRcAchPaint
+{
+public:
+	CRcAchList() { m_iCat = 0; }
+
+	virtual void paint()
+	{
+		int wide, tall;
+		getSize( wide, tall );
+		if ( !s_nRcDef )
+		{
+			Text( RCF_BODY, RCC_DIM, 0, 0, "The list of achievements (recof-achievements.json) is missing.", 0, wide );
+			return;
+		}
+		int row = RcUiS( 54 ), y = 0, pad = RcUiS( 14 ), bar = RcUiS( 3 ) > 2 ? RcUiS( 3 ) : 2;
+		for ( int i = 0; i < s_nRcDef && y + row <= tall + 1; i++ )
+		{
+			const RcAchDef_t &d = s_RcDef[i];
+			if ( d.cat != m_iCat )
+				continue;
+			const RcAchGot_t *g = RcAchGot( d.id );
+			bool bShow = g || !d.hidden;
+			if ( y )
+			{
+				Fill( RCC_SEPARATOR, 0, y, wide, y + 1 );
+			}
+			if ( g )
+			{
+				Fill( RCC_ACCENT, 0, y + RcUiS( 10 ), bar, y + row - RcUiS( 10 ) );
+			}
+			Text( RCF_BODY, g ? RCC_HI : RCC_DIM, pad, y + RcUiS( 8 ), bShow ? d.name : "Hidden achievement", 0, wide );
+			Text( RCF_LABEL, g ? RCC_TEXT : RCC_DISABLED, pad, y + RcUiS( 31 ), bShow ? d.desc : "???", 0, wide );
+			if ( g )
+			{
+				char date[32] = "", sz[64];
+				time_t t = (time_t)g->time;
+				struct tm *tm = t > 0 ? localtime( &t ) : NULL;
+				if ( tm )
+					strftime( date, sizeof( date ), "%d %b %Y", tm );
+				Text( RCF_LABEL, RCC_DIM, 0, y + RcUiS( 10 ), date[0] == '0' ? date + 1 : date, 2, wide - pad );
+				_snprintf( sz, sizeof( sz ), "%s%s%s", g->difficulty > 0 && g->difficulty <= 4 ? s_pszRcAchSkill[g->difficulty] : "",
+					g->coop && g->difficulty > 0 ? ", " : "", g->coop ? "co-op" : "" );
+				sz[sizeof( sz ) - 1] = 0;
+				Text( RCF_LABEL, RCC_DIM, 0, y + RcUiS( 31 ), sz, 2, wide - pad );
+			}
+			y += row;
+		}
+	}
+
+	int m_iCat;
+};
+
+class CRcAchHandler : public ActionSignal
+{
+public:
+	CRcAchHandler( int cmd ) { m_cmd = cmd; }
+	virtual void actionPerformed( Panel *panel );
+private:
+	int m_cmd;
+};
+
+static CGameMenu *s_pRcAchMenu;
+
+class CRcAchPanel : public vgui::Panel
+{
+public:
+	CRcAchPanel() : vgui::Panel( 0, 0, ScreenWidth, ScreenHeight )
+	{
+		setBgColor( 0, 0, 0, 255 );
+		m_flScale = 0;
+		m_pFrame = new CRcUiFrame( "Achievements", 0, 0, 10, 10 );
+		m_pFrame->setParent( this );
+		m_pClose = AddButton( "X", CRcUiButton::STYLE_ROW, RCF_TITLE, RC_ACH_CLOSE );
+		m_pClose->setRcCentred( true );
+		for ( int i = 0; i < s_nRcCat; i++ )
+			m_pCat[i] = AddButton( s_RcCat[i].name, CRcUiButton::STYLE_ROW, RCF_BUTTON, RC_ACH_CAT + i );
+		m_pHead = new CRcAchHead();
+		m_pHead->setParent( m_pFrame );
+		m_pList = new CRcAchList();
+		m_pList->setParent( m_pFrame );
+		setVisible( false );
+	}
+
+	void Layout( void )
+	{
+		m_flScale = RcUiScale();
+		setBounds( 0, 0, ScreenWidth, ScreenHeight );
+		int W = RcUiS( 780 ), H = RcUiS( 560 );
+		if ( W > ScreenWidth - 32 )
+			W = ScreenWidth - 32;
+		if ( H > ScreenHeight - 16 )
+			H = ScreenHeight - 16;
+		int x0 = ( ScreenWidth - W ) / 2, y0 = ( ScreenHeight - H ) / 2;
+		m_pFrame->setBounds( x0, y0, W, H );
+		int band = m_pFrame->bandTall(), pad = RcUiS( 24 );
+		m_pClose->setBounds( W - band, 0, band, band );
+		m_pHead->setBounds( pad, band + RcUiS( 16 ), W - 2 * pad, RcUiS( 40 ) );
+		int top = band + RcUiS( 72 ), left = RcUiS( 200 );
+		for ( int i = 0; i < s_nRcCat; i++ )
+			m_pCat[i]->setBounds( pad, top + i * RcUiS( 36 ), left, RcUiS( 32 ) );
+		int lx = pad + left + RcUiS( 16 );
+		m_pList->setBounds( lx, top, W - lx - pad, H - top - RcUiS( 16 ) );
+	}
+
+	void Refresh( void )
+	{
+		for ( int i = 0; i < s_nRcCat; i++ )
+		{
+			int all = 0, got = RcAchCount( i, &all );
+			char sz[96];
+			_snprintf( sz, sizeof( sz ), "%s   %d/%d", s_RcCat[i].name, got, all );
+			sz[sizeof( sz ) - 1] = 0;
+			m_pCat[i]->setRcText( sz );
+			m_pCat[i]->setRcSelected( i == m_pList->m_iCat );
+		}
+		m_pHead->repaint();
+		m_pList->repaint();
+	}
+
+	void Open( void )
+	{
+		RcAchLoad();
+		Layout();
+		Refresh();
+		setVisible( true );
+		if ( s_pRcAchMenu )
+			s_pRcAchMenu->Panel::setVisible( false );	// Panel's: CGameMenu's own would start its music again
+		gViewPort->UpdateCursorState();
+	}
+
+	void Close( void )
+	{
+		setVisible( false );
+		if ( s_pRcAchMenu && strstr( gEngfuncs.pfnGetLevelName(), "game_menu" ) )
+			s_pRcAchMenu->Panel::setVisible( true );
+		gViewPort->UpdateCursorState();
+	}
+
+	void Command( int cmd )
+	{
+		gEngfuncs.pfnPlaySoundByName( "ui/3d_click.wav", 0.5 );
+		if ( cmd == RC_ACH_CLOSE )
+			Close();
+		else if ( cmd >= RC_ACH_CAT && cmd < RC_ACH_CAT + s_nRcCat )
+		{
+			m_pList->m_iCat = cmd - RC_ACH_CAT;
+			Refresh();
+		}
+	}
+
+	// each frame while it shows: a new scale, or a popup's unlock behind it
+	void Frame( void )
+	{
+		if ( RcUiScale() != m_flScale || getWide() != ScreenWidth )
+			Layout();
+		Refresh();
+	}
+
+	virtual void paintBackground()
+	{
+		int wide, tall;
+		getPaintSize( wide, tall );
+		drawSetColor( RCC_SCRIM.r, RCC_SCRIM.g, RCC_SCRIM.b, 255 - RCC_SCRIM.a );
+		drawFilledRect( 0, 0, wide, tall );
+	}
+
+private:
+	CRcUiButton *AddButton( const char *text, int style, int font, int cmd )
+	{
+		CRcUiButton *p = new CRcUiButton( text, 0, 0, 10, 10, style, font );
+		p->setParent( m_pFrame );
+		p->addActionSignal( new CRcAchHandler( cmd ) );
+		return p;
+	}
+
+	CRcUiFrame *m_pFrame;
+	CRcUiButton *m_pClose;
+	CRcUiButton *m_pCat[RC_ACH_MAX_CAT];
+	CRcAchHead *m_pHead;
+	CRcAchList *m_pList;
+	float m_flScale;
+};
+
+static CRcAchPanel *s_pRcAchPanel;
+static vgui::Panel *s_pRcAchPanelParent;
+
+void CRcAchHandler::actionPerformed( Panel *panel )
+{
+	if ( !gViewPort )
+		return;
+	if ( s_pRcAchPanel && s_pRcAchPanelParent != gViewPort )
+		s_pRcAchPanel = NULL;	// a new viewport took the old one with it
+	if ( !s_pRcAchPanel )
+	{
+		s_pRcAchPanel = new CRcAchPanel();
+		s_pRcAchPanel->setParent( gViewPort );
+		s_pRcAchPanelParent = gViewPort;
+	}
+	if ( m_cmd == RC_ACH_OPEN )
+	{
+		gEngfuncs.pfnPlaySoundByName( "ui/3d_click.wav", 0.5 );
+		s_pRcAchPanel->Open();
+		return;
+	}
+	s_pRcAchPanel->Command( m_cmd );
+}
+
+static void RcAchMenu_Frame( void )
+{
+	if ( RcAchMenu_Visible() )
+		s_pRcAchPanel->Frame();
+}
+
+// rc_achievements, the modern menu's Extras, Achievements
+void RcAchMenu_Open( void )
+{
+	CRcAchHandler open( RC_ACH_OPEN );
+	open.actionPerformed( NULL );
+}
+
+// TeamFortressViewport::UpdateCursorState: the screen needs the mouse cursor
+bool RcAchMenu_Visible( void )
+{
+	return s_pRcAchPanel && s_pRcAchPanelParent == gViewPort && s_pRcAchPanel->isVisible();
+}
+
+//-----------------------------------------------------------------------------
+// B564: the picture menu's "Achievements" entry, under Unlockables: a picture in the look of the menu's other labels,
+// made as the co-op entry's (rc_coopmenu.cpp): 280 x 38 alpha values, top row first, run-length coded as (count,
+// value) byte pairs; the streak is the co-op label's with its text taken out, the text Arial at 25.4 px
+//-----------------------------------------------------------------------------
+static const unsigned char s_ucRcAchLabel[] =
+{
+	255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 221, 0, 1, 1, 1, 2, 10, 3, 1, 4,
+	1, 5, 13, 6, 1, 89, 2, 255, 1, 151, 21, 6, 1, 92, 1, 255, 1, 216, 4, 6, 1, 5, 2, 3,
+	1, 4, 1, 6, 1, 7, 1, 9, 1, 88, 1, 255, 1, 220, 2, 11, 5, 10, 24, 9, 21, 8, 1, 7,
+	1, 6, 1, 4, 1, 3, 1, 1, 37, 0, 1, 6, 1, 131, 1, 55, 114, 0, 1, 2, 1, 5, 10, 6,
+	1, 8, 14, 11, 1, 187, 1, 255, 1, 254, 1, 243, 1, 13, 8, 11, 4, 12, 8, 13, 1, 92, 1, 255,
+	1, 216, 4, 13, 1, 11, 1, 10, 1, 11, 1, 13, 1, 16, 1, 18, 1, 20, 1, 88, 1, 255, 1, 220,
+	2, 27, 2, 25, 3, 24, 2, 23, 22, 22, 21, 18, 1, 14, 1, 12, 1, 10, 1, 8, 1, 6, 1, 3,
+	1, 1, 35, 0, 1, 204, 1, 255, 1, 60, 114, 0, 1, 2, 1, 5, 10, 6, 1, 8, 13, 11, 1, 30,
+	1, 253, 1, 234, 1, 193, 1, 255, 1, 104, 6, 11, 2, 12, 2, 13, 2, 14, 2, 15, 6, 16, 1, 92,
+	1, 255, 1, 216, 4, 16, 2, 15, 1, 16, 1, 18, 2, 19, 1, 20, 1, 88, 1, 255, 1, 220, 1, 26,
+	1, 27, 2, 25, 3, 24, 2, 23, 16, 22, 5, 21, 6, 19, 1, 18, 16, 13, 2, 9, 1, 8, 1, 7,
+	1, 6, 1, 4, 1, 1, 34, 0, 1, 244, 1, 255, 1, 60, 114, 0, 1, 2, 1, 5, 10, 6, 1, 8,
+	13, 11, 1, 127, 1, 255, 1, 175, 1, 115, 1, 255, 1, 208, 7, 11, 1, 12, 2, 13, 2, 14, 2, 15,
+	6, 16, 1, 92, 1, 255, 1, 216, 13, 16, 1, 18, 1, 20, 1, 21, 2, 19, 5, 18, 16, 17, 5, 16,
+	5, 14, 1, 13, 9, 12, 8, 9, 5, 6, 1, 5, 1, 3, 1, 1, 33, 0, 1, 244, 1, 255, 1, 60,
+	114, 0, 1, 2, 1, 5, 10, 6, 1, 8, 13, 11, 1, 222, 1, 255, 1, 100, 1, 30, 1, 254, 1, 255,
+	1, 56, 6, 11, 2, 12, 9, 13, 2, 15, 1, 92, 1, 255, 1, 216, 2, 16, 7, 17, 34, 16, 6, 15,
+	2, 14, 6, 12, 2, 10, 2, 9, 6, 7, 1, 5, 2, 4, 1, 3, 8, 1, 29, 0, 1, 244, 1, 255,
+	1, 60, 114, 0, 1, 2, 1, 5, 10, 6, 1, 8, 7, 11, 1, 12, 4, 17, 1, 66, 1, 255, 1, 252,
+	2, 23, 1, 196, 1, 255, 1, 161, 6, 28, 1, 33, 2, 34, 1, 129, 1, 210, 1, 243, 1, 236, 1, 202,
+	1, 112, 4, 34, 1, 92, 1, 255, 1, 216, 1, 37, 1, 132, 1, 216, 1, 248, 1, 235, 1, 179, 1, 62,
+	1, 39, 3, 41, 1, 88, 1, 255, 1, 220, 5, 41, 1, 133, 1, 211, 1, 245, 1, 244, 1, 206, 1, 122,
+	5, 42, 1, 128, 1, 255, 1, 209, 5, 42, 1, 43, 1, 59, 1, 255, 1, 245, 4, 43, 1, 133, 1, 211,
+	1, 245, 1, 244, 1, 206, 1, 122, 5, 45, 1, 92, 1, 255, 1, 156, 1, 46, 1, 139, 1, 222, 1, 248,
+	1, 228, 1, 153, 1, 46, 1, 47, 1, 48, 1, 170, 1, 235, 1, 249, 1, 214, 1, 110, 8, 38, 1, 133,
+	1, 211, 1, 245, 1, 244, 1, 206, 1, 122, 5, 38, 1, 92, 1, 255, 1, 160, 1, 38, 1, 134, 1, 217,
+	1, 248, 1, 237, 1, 179, 1, 63, 1, 28, 1, 27, 1, 24, 1, 144, 5, 255, 1, 116, 2, 21, 1, 25,
+	1, 141, 1, 215, 1, 248, 1, 243, 1, 212, 1, 139, 1, 26, 5, 10, 1, 8, 1, 7, 1, 6, 1, 4,
+	1, 2, 1, 1, 91, 0, 1, 2, 1, 5, 10, 6, 1, 8, 6, 11, 1, 13, 1, 16, 4, 22, 1, 164,
+	1, 255, 1, 185, 1, 28, 1, 29, 1, 107, 1, 255, 1, 247, 1, 31, 6, 36, 1, 60, 1, 232, 1, 255,
+	1, 249, 1, 204, 1, 211, 1, 253, 1, 255, 1, 205, 3, 36, 1, 92, 1, 255, 1, 233, 1, 218, 1, 255,
+	1, 222, 1, 204, 1, 244, 1, 255, 1, 253, 1, 84, 3, 51, 1, 88, 1, 255, 1, 220, 3, 51, 1, 52,
+	1, 232, 1, 255, 1, 251, 1, 214, 1, 205, 1, 250, 1, 255, 1, 216, 5, 55, 1, 254, 1, 255, 1, 55,
+	3, 56, 2, 55, 1, 152, 1, 255, 1, 162, 1, 55, 2, 54, 1, 232, 1, 255, 1, 251, 1, 214, 1, 205,
+	1, 250, 1, 255, 1, 216, 4, 52, 1, 92, 1, 255, 1, 181, 1, 222, 1, 254, 2, 212, 1, 253, 1, 255,
+	1, 207, 1, 71, 1, 247, 1, 246, 1, 205, 1, 227, 2, 255, 1, 127, 5, 41, 1, 52, 1, 232, 1, 255,
+	1, 251, 1, 214, 1, 205, 1, 250, 1, 255, 1, 216, 4, 41, 1, 92, 1, 255, 1, 181, 1, 216, 1, 255,
+	1, 227, 1, 201, 1, 244, 1, 255, 1, 253, 1, 83, 1, 35, 1, 34, 1, 108, 1, 192, 1, 253, 1, 255,
+	1, 207, 1, 192, 1, 87, 2, 31, 1, 231, 1, 255, 1, 242, 1, 206, 1, 207, 1, 247, 1, 255, 1, 236,
+	1, 42, 3, 14, 1, 13, 1, 11, 1, 9, 1, 7, 1, 5, 1, 3, 1, 1, 91, 0, 1, 2, 1, 5,
+	1, 6, 1, 7, 1, 8, 1, 9, 1, 10, 1, 12, 1, 13, 1, 14, 1, 15, 1, 16, 1, 18, 1, 20,
+	4, 21, 1, 23, 1, 25, 1, 27, 4, 29, 1, 246, 1, 255, 1, 94, 2, 31, 1, 32, 1, 251, 1, 255,
+	1, 113, 4, 32, 2, 33, 1, 231, 1, 255, 1, 174, 3, 33, 1, 41, 1, 223, 1, 255, 1, 152, 2, 33,
+	1, 92, 2, 255, 1, 232, 1, 66, 3, 35, 1, 192, 1, 255, 1, 220, 3, 37, 1, 88, 1, 255, 1, 220,
+	3, 37, 1, 230, 1, 255, 1, 182, 4, 37, 1, 184, 1, 255, 1, 206, 4, 37, 1, 189, 1, 255, 1, 136,
+	1, 37, 2, 39, 2, 38, 1, 238, 1, 255, 1, 66, 2, 36, 1, 230, 1, 255, 1, 182, 3, 36, 1, 35,
+	1, 184, 1, 255, 1, 206, 3, 33, 1, 92, 2, 255, 1, 225, 1, 48, 2, 33, 1, 71, 2, 255, 1, 253,
+	1, 170, 3, 27, 1, 144, 1, 255, 1, 242, 5, 27, 1, 230, 1, 255, 1, 182, 4, 27, 1, 184, 1, 255,
+	1, 206, 3, 27, 1, 92, 2, 255, 1, 227, 1, 66, 3, 27, 1, 192, 1, 255, 1, 221, 2, 23, 2, 21,
+	1, 244, 1, 255, 1, 60, 1, 21, 1, 20, 1, 19, 1, 161, 1, 255, 1, 172, 3, 14, 1, 24, 1, 204,
+	1, 255, 1, 178, 3, 8, 1, 7, 1, 5, 1, 3, 3, 1, 92, 0, 1, 2, 1, 5, 1, 7, 1, 9,
+	1, 11, 1, 13, 1, 15, 1, 18, 1, 20, 1, 22, 1, 24, 1, 26, 1, 28, 1, 30, 3, 31, 1, 32,
+	1, 34, 2, 36, 3, 37, 1, 104, 1, 255, 1, 246, 4, 38, 1, 180, 1, 255, 1, 216, 5, 38, 1, 122,
+	1, 255, 1, 217, 5, 38, 1, 74, 1, 233, 1, 181, 2, 38, 1, 92, 2, 255, 1, 77, 4, 39, 1, 52,
+	2, 255, 3, 39, 1, 88, 1, 255, 1, 220, 2, 40, 1, 130, 1, 255, 1, 217, 6, 40, 1, 233, 1, 255,
+	1, 86, 3, 40, 1, 92, 1, 255, 1, 226, 1, 40, 1, 41, 2, 40, 1, 82, 1, 255, 1, 224, 1, 39,
+	1, 38, 1, 130, 1, 255, 1, 217, 2, 38, 1, 37, 2, 36, 1, 33, 1, 233, 1, 255, 1, 86, 2, 33,
+	1, 92, 2, 255, 1, 75, 4, 33, 1, 205, 1, 255, 1, 229, 5, 29, 2, 255, 1, 41, 3, 29, 1, 130,
+	1, 255, 1, 217, 1, 27, 5, 26, 1, 233, 1, 255, 1, 86, 2, 24, 1, 92, 2, 255, 1, 72, 4, 21,
+	1, 55, 2, 255, 1, 27, 1, 20, 2, 18, 1, 244, 1, 255, 1, 60, 1, 18, 1, 16, 1, 14, 1, 211,
+	1, 255, 1, 84, 4, 11, 1, 63, 1, 235, 1, 191, 3, 6, 1, 5, 1, 3, 1, 1, 95, 0, 1, 2,
+	1, 5, 1, 6, 1, 7, 1, 8, 1, 9, 1, 10, 1, 12, 1, 13, 1, 14, 1, 15, 1, 16, 1, 18,
+	1, 20, 3, 21, 1, 23, 1, 25, 5, 26, 1, 201, 1, 255, 1, 168, 2, 27, 2, 28, 1, 89, 2, 255,
+	1, 65, 4, 29, 1, 199, 1, 255, 1, 121, 2, 29, 1, 30, 3, 31, 4, 33, 1, 92, 1, 255, 1, 246,
+	6, 33, 2, 255, 1, 44, 2, 33, 1, 88, 1, 255, 1, 220, 2, 35, 1, 212, 1, 255, 1, 125, 6, 36,
+	1, 156, 1, 255, 1, 162, 1, 37, 1, 40, 2, 39, 1, 241, 1, 255, 1, 63, 3, 39, 1, 176, 1, 255,
+	1, 128, 1, 40, 1, 41, 1, 212, 1, 255, 1, 125, 1, 41, 4, 42, 1, 44, 1, 156, 1, 255, 1, 162,
+	2, 44, 1, 92, 1, 255, 1, 248, 5, 44, 1, 173, 1, 255, 1, 162, 5, 42, 1, 252, 1, 255, 1, 55,
+	3, 42, 1, 212, 1, 255, 1, 125, 1, 37, 5, 35, 1, 156, 1, 255, 1, 162, 2, 27, 1, 92, 1, 255,
+	1, 246, 6, 27, 2, 255, 1, 43, 1, 20, 2, 17, 1, 244, 1, 255, 1, 60, 1, 17, 1, 14, 1, 12,
+	1, 181, 1, 255, 1, 219, 1, 82, 1, 12, 3, 10, 1, 9, 1, 7, 3, 5, 1, 4, 1, 2, 96, 0,
+	1, 2, 1, 5, 10, 6, 1, 8, 4, 11, 1, 13, 1, 15, 4, 16, 1, 42, 2, 255, 1, 77, 1, 18,
+	1, 19, 1, 20, 1, 22, 1, 24, 1, 243, 1, 255, 1, 170, 1, 30, 1, 32, 1, 33, 1, 34, 1, 236,
+	1, 255, 1, 75, 2, 34, 2, 36, 2, 37, 4, 39, 1, 92, 1, 255, 1, 223, 6, 39, 1, 252, 1, 255,
+	1, 52, 2, 39, 1, 88, 1, 255, 1, 220, 2, 42, 1, 253, 1, 255, 1, 213, 6, 192, 1, 222, 1, 255,
+	1, 202, 1, 50, 1, 52, 2, 51, 1, 153, 1, 255, 1, 155, 1, 51, 2, 52, 1, 250, 1, 254, 1, 54,
+	1, 55, 1, 57, 1, 253, 1, 255, 1, 213, 6, 192, 1, 222, 1, 255, 1, 202, 2, 59, 1, 92, 1, 255,
+	1, 227, 5, 59, 1, 168, 1, 255, 1, 142, 5, 59, 1, 248, 1, 255, 4, 59, 1, 253, 1, 255, 1, 213,
+	6, 192, 1, 222, 1, 255, 1, 202, 2, 42, 1, 92, 1, 255, 1, 222, 6, 42, 2, 255, 1, 47, 2, 32,
+	1, 29, 1, 244, 1, 255, 1, 60, 1, 29, 1, 26, 1, 24, 1, 61, 1, 250, 2, 255, 1, 250, 1, 195,
+	1, 126, 1, 50, 1, 9, 1, 7, 3, 5, 1, 4, 1, 2, 96, 0, 1, 2, 1, 5, 10, 6, 1, 8,
+	4, 11, 1, 13, 1, 15, 4, 16, 1, 141, 10, 255, 1, 250, 4, 29, 1, 254, 1, 255, 1, 63, 2, 29,
+	2, 36, 2, 37, 4, 40, 1, 92, 1, 255, 1, 216, 6, 40, 1, 252, 1, 255, 1, 52, 2, 40, 1, 88,
+	1, 255, 1, 220, 2, 43, 11, 255, 1, 218, 1, 53, 3, 55, 1, 56, 1, 255, 1, 239, 2, 56, 1, 106,
+	1, 255, 1, 191, 2, 58, 1, 60, 11, 255, 1, 218, 2, 60, 1, 92, 1, 255, 1, 216, 5, 60, 1, 168,
+	1, 255, 1, 140, 5, 60, 1, 248, 1, 255, 4, 60, 11, 255, 1, 218, 2, 46, 1, 92, 1, 255, 1, 216,
+	6, 46, 2, 255, 1, 48, 2, 36, 1, 33, 1, 244, 1, 255, 1, 60, 1, 33, 1, 30, 1, 28, 1, 26,
+	1, 53, 1, 182, 1, 250, 4, 255, 1, 212, 1, 62, 3, 5, 1, 4, 1, 2, 96, 0, 1, 2, 1, 5,
+	10, 6, 1, 8, 4, 11, 1, 13, 1, 15, 4, 16, 1, 233, 11, 255, 1, 122, 3, 24, 1, 244, 1, 255,
+	1, 75, 2, 24, 1, 29, 1, 30, 1, 31, 1, 32, 4, 33, 1, 92, 1, 255, 1, 216, 6, 33, 1, 252,
+	1, 255, 1, 52, 2, 33, 1, 88, 1, 255, 1, 220, 2, 34, 2, 255, 1, 73, 14, 34, 1, 214, 1, 255,
+	1, 81, 1, 34, 1, 199, 1, 255, 1, 95, 2, 33, 1, 32, 2, 255, 1, 73, 11, 32, 1, 92, 1, 255,
+	1, 216, 2, 32, 3, 30, 1, 168, 1, 255, 1, 140, 5, 30, 1, 248, 1, 255, 1, 56, 3, 30, 2, 255,
+	1, 73, 1, 28, 5, 26, 1, 24, 4, 20, 1, 92, 1, 255, 1, 216, 6, 20, 2, 255, 1, 48, 1, 15,
+	1, 14, 1, 11, 1, 244, 1, 255, 1, 60, 1, 11, 1, 9, 1, 7, 3, 5, 1, 15, 1, 81, 1, 147,
+	1, 214, 2, 255, 1, 246, 1, 32, 2, 5, 1, 4, 1, 2, 96, 0, 1, 2, 1, 5, 10, 6, 1, 8,
+	4, 11, 1, 13, 1, 15, 2, 16, 1, 17, 1, 80, 2, 255, 1, 61, 2, 17, 1, 18, 1, 19, 2, 20,
+	1, 21, 1, 220, 1, 255, 1, 223, 3, 22, 1, 205, 1, 255, 1, 119, 2, 22, 4, 24, 1, 237, 1, 209,
+	1, 34, 1, 25, 1, 92, 1, 255, 1, 216, 1, 26, 5, 27, 1, 252, 1, 255, 1, 52, 2, 28, 1, 88,
+	1, 255, 1, 220, 2, 30, 1, 221, 1, 255, 1, 126, 8, 31, 6, 32, 1, 118, 1, 255, 1, 165, 1, 34,
+	1, 255, 1, 243, 3, 32, 1, 33, 1, 221, 1, 255, 1, 126, 1, 33, 3, 34, 7, 35, 1, 92, 1, 255,
+	1, 216, 5, 35, 1, 168, 1, 255, 1, 140, 5, 35, 1, 248, 1, 255, 1, 56, 1, 33, 2, 31, 1, 221,
+	1, 255, 1, 126, 1, 30, 5, 28, 1, 26, 4, 21, 1, 92, 1, 255, 1, 216, 6, 21, 2, 255, 1, 48,
+	1, 16, 2, 13, 1, 244, 1, 255, 1, 60, 1, 13, 1, 10, 1, 8, 7, 6, 1, 56, 1, 242, 1, 255,
+	1, 115, 2, 5, 1, 4, 1, 2, 96, 0, 1, 2, 1, 5, 10, 6, 1, 8, 4, 11, 1, 12, 1, 14,
+	3, 16, 1, 178, 1, 255, 1, 216, 5, 19, 1, 22, 2, 25, 1, 115, 2, 255, 1, 75, 2, 25, 1, 131,
+	1, 255, 1, 212, 3, 25, 1, 28, 1, 29, 1, 94, 1, 255, 1, 236, 2, 29, 1, 92, 1, 255, 1, 216,
+	3, 31, 3, 32, 1, 252, 1, 255, 1, 52, 2, 33, 1, 88, 1, 255, 1, 220, 2, 37, 1, 144, 1, 255,
+	1, 232, 6, 37, 1, 194, 1, 228, 1, 126, 6, 37, 1, 251, 1, 240, 1, 125, 1, 255, 1, 157, 4, 42,
+	1, 144, 1, 255, 1, 232, 6, 42, 1, 194, 1, 228, 1, 126, 2, 42, 1, 92, 1, 255, 1, 216, 5, 43,
+	1, 168, 1, 255, 1, 140, 5, 43, 1, 248, 1, 255, 1, 56, 3, 41, 1, 144, 1, 255, 1, 232, 1, 38,
+	5, 36, 1, 194, 1, 228, 1, 126, 2, 31, 1, 92, 1, 255, 1, 216, 6, 25, 2, 255, 1, 48, 1, 20,
+	2, 18, 1, 242, 1, 255, 1, 61, 1, 18, 1, 16, 1, 19, 1, 197, 1, 236, 1, 31, 4, 11, 1, 10,
+	1, 202, 1, 255, 1, 118, 2, 5, 1, 4, 1, 2, 96, 0, 1, 2, 1, 5, 10, 6, 1, 8, 5, 11,
+	1, 13, 1, 15, 1, 17, 1, 24, 1, 251, 1, 255, 1, 117, 9, 26, 1, 246, 1, 255, 1, 179, 3, 26,
+	1, 236, 1, 255, 1, 163, 3, 26, 1, 61, 1, 237, 1, 255, 1, 121, 2, 26, 1, 92, 1, 255, 1, 216,
+	2, 36, 2, 37, 2, 38, 1, 252, 1, 255, 1, 52, 2, 43, 1, 88, 1, 255, 1, 220, 3, 43, 1, 239,
+	1, 255, 1, 190, 4, 43, 1, 153, 1, 255, 1, 253, 1, 48, 6, 43, 1, 179, 1, 255, 1, 242, 1, 255,
+	1, 61, 5, 48, 1, 239, 1, 255, 1, 190, 4, 48, 1, 153, 1, 255, 1, 253, 1, 48, 2, 44, 1, 92,
+	1, 255, 1, 216, 5, 44, 1, 168, 1, 255, 1, 140, 5, 44, 1, 248, 1, 255, 1, 56, 4, 44, 1, 239,
+	1, 255, 1, 190, 4, 32, 1, 153, 1, 255, 1, 253, 1, 48, 2, 32, 1, 92, 1, 255, 1, 216, 6, 32,
+	2, 255, 1, 48, 1, 21, 2, 19, 1, 230, 1, 255, 1, 92, 1, 19, 1, 17, 1, 16, 1, 202, 1, 255,
+	1, 193, 1, 27, 3, 11, 1, 92, 1, 253, 1, 254, 1, 44, 2, 5, 1, 4, 1, 2, 96, 0, 1, 2,
+	1, 5, 10, 6, 1, 8, 6, 11, 1, 13, 1, 16, 1, 118, 1, 255, 1, 250, 10, 30, 1, 157, 1, 255,
+	1, 253, 1, 30, 1, 41, 1, 45, 1, 62, 1, 239, 1, 255, 1, 245, 1, 200, 1, 219, 2, 255, 1, 170,
+	3, 45, 1, 92, 1, 255, 1, 216, 1, 52, 1, 53, 2, 54, 1, 55, 1, 56, 1, 252, 1, 255, 3, 60,
+	1, 88, 1, 255, 1, 220, 3, 60, 1, 64, 1, 238, 1, 255, 1, 252, 1, 207, 1, 204, 1, 244, 1, 255,
+	1, 251, 1, 89, 7, 60, 1, 82, 2, 255, 1, 219, 1, 66, 4, 65, 1, 60, 1, 64, 1, 238, 1, 255,
+	1, 252, 1, 207, 1, 204, 1, 244, 1, 255, 1, 251, 1, 89, 3, 60, 1, 92, 1, 255, 1, 216, 5, 60,
+	1, 168, 1, 255, 1, 140, 5, 53, 1, 248, 1, 255, 1, 56, 4, 53, 1, 64, 1, 238, 1, 255, 1, 252,
+	1, 207, 1, 204, 1, 244, 1, 255, 1, 251, 1, 89, 3, 38, 1, 92, 1, 255, 1, 216, 6, 38, 2, 255,
+	1, 48, 1, 25, 2, 24, 1, 180, 1, 255, 1, 246, 1, 198, 1, 99, 1, 23, 1, 43, 1, 236, 1, 255,
+	1, 251, 1, 213, 1, 199, 1, 230, 2, 255, 1, 120, 3, 5, 1, 4, 1, 2, 96, 0, 1, 2, 1, 3,
+	9, 4, 1, 5, 1, 6, 7, 8, 1, 10, 1, 214, 1, 255, 1, 173, 10, 22, 1, 50, 2, 255, 1, 131,
+	1, 29, 1, 30, 2, 33, 1, 144, 1, 218, 1, 248, 1, 243, 1, 196, 1, 94, 4, 33, 1, 92, 1, 255,
+	1, 216, 1, 37, 2, 38, 3, 39, 1, 252, 1, 255, 1, 52, 2, 43, 1, 88, 1, 255, 1, 220, 5, 43,
+	1, 137, 1, 212, 1, 245, 1, 243, 1, 213, 1, 151, 9, 45, 1, 44, 1, 235, 1, 255, 1, 124, 3, 43,
+	2, 42, 3, 41, 1, 137, 1, 212, 1, 245, 1, 243, 1, 213, 1, 151, 5, 40, 1, 92, 1, 255, 1, 216,
+	5, 40, 1, 168, 1, 255, 1, 140, 1, 39, 4, 36, 1, 248, 1, 255, 1, 56, 5, 36, 1, 33, 1, 137,
+	1, 212, 1, 245, 1, 243, 1, 213, 1, 151, 1, 39, 4, 25, 1, 92, 1, 255, 1, 216, 6, 25, 2, 255,
+	1, 48, 3, 16, 1, 28, 1, 179, 1, 242, 1, 255, 1, 173, 2, 15, 1, 33, 1, 148, 1, 215, 1, 246,
+	1, 250, 1, 228, 1, 169, 1, 61, 4, 4, 1, 3, 1, 1, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0,
+	255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 120, 0,
+};
+
+#define RC_ACH_LABEL_W	280
+#define RC_ACH_LABEL_H	38
+
+// the label as a 32-bit TGA in memory (bottom row first, as the menu's own files), in one colour
+static BitmapTGA *RcAchLabel( int r, int g, int b )
+{
+	const int size = 18 + RC_ACH_LABEL_W * RC_ACH_LABEL_H * 4;
+	unsigned char *buf = new unsigned char[size];
+	memset( buf, 0, size );
+	buf[2] = 2;	// uncompressed true colour
+	buf[12] = RC_ACH_LABEL_W & 255;
+	buf[13] = RC_ACH_LABEL_W >> 8;
+	buf[14] = RC_ACH_LABEL_H & 255;
+	buf[15] = RC_ACH_LABEL_H >> 8;
+	buf[16] = 32;
+	buf[17] = 8;	// 8 alpha bits
+	int p = 0;
+	for ( int k = 0; k + 1 < (int)sizeof( s_ucRcAchLabel ); k += 2 )
+	{
+		for ( int n = 0; n < s_ucRcAchLabel[k] && p < RC_ACH_LABEL_W * RC_ACH_LABEL_H; n++, p++ )
+		{
+			int x = p % RC_ACH_LABEL_W, y = p / RC_ACH_LABEL_W;
+			unsigned char *px = buf + 18 + ( ( RC_ACH_LABEL_H - 1 - y ) * RC_ACH_LABEL_W + x ) * 4;
+			px[0] = b;
+			px[1] = g;
+			px[2] = r;
+			px[3] = s_ucRcAchLabel[k + 1];
+		}
+	}
+	BitmapTGA *pImage = vgui_LoadTGAFromMemory( buf, size );
+	delete [] buf;
+	if ( pImage )
+		pImage->setColor( Color( 255, 255, 255, 0 ) );
+	return pImage;
+}
+
+static CRcImagePanel *s_pRcAchItem;
+static ColorButton *s_pRcAchItemButton;
+static BitmapTGA *s_pRcAchLabel, *s_pRcAchLabelArmed;
+static bool s_bRcAchArmed;
+static int s_iRcAchArmedX, s_iRcAchArmedY;
+
+// CGameMenu::CGameMenu: the entry (picture and button) at x, y
+void RcAchMenu_Create( CGameMenu *pMenu, int x, int y, int wide, int tall )
+{
+	s_pRcAchMenu = pMenu;
+	s_pRcAchLabel = RcAchLabel( 255, 255, 255 );
+	s_pRcAchLabelArmed = RcAchLabel( 217, 0, 0 );
+
+	s_pRcAchItem = new CRcImagePanel( s_pRcAchLabel );
+	s_pRcAchItem->setParent( pMenu );
+	s_pRcAchItem->setPos( x, y );
+	s_pRcAchItem->setVisible( true );
+
+	s_pRcAchItemButton = new ColorButton( "", x, y, wide, tall, false, true );
+	s_pRcAchItemButton->setParent( pMenu );
+	s_pRcAchItemButton->addActionSignal( new CRcAchHandler( RC_ACH_OPEN ) );
+}
+
+// CGameMenu::ResetButtonPositions_guess
+void RcAchMenu_SetPos( int x, int y, int wide, int tall )
+{
+	if ( s_pRcAchItem )
+		s_pRcAchItem->setPos( x, y );
+	if ( s_pRcAchItemButton )
+		s_pRcAchItemButton->setBounds( x, y, wide, tall );
+}
+
+// the menu shows or hides its entries (the custom campaign list and the modern look hide them)
+void RcAchMenu_Show( bool bShow )
+{
+	if ( s_pRcAchItem )
+		s_pRcAchItem->setVisible( bShow );
+	if ( s_pRcAchItemButton )
+		s_pRcAchItemButton->setVisible( bShow );
+}
+
+// CGameMenu::solve, each frame: the red picture and the shake under the cursor, as the menu's other entries
+void RcAchMenu_Solve( void )
+{
+	if ( !s_pRcAchItemButton || !s_pRcAchItem )
+		return;
+	if ( s_pRcAchItemButton->isArmed() )
+	{
+		if ( !s_bRcAchArmed )
+		{
+			s_pRcAchItem->setImage( s_pRcAchLabelArmed );
+			gEngfuncs.pfnPlaySoundByName( "ui/3d_rollover.wav", 0.5 );
+			s_bRcAchArmed = true;
+			s_pRcAchItem->getPos( s_iRcAchArmedX, s_iRcAchArmedY );
+		}
+		else
+			s_pRcAchItem->setPos( s_iRcAchArmedX + gEngfuncs.pfnRandomLong( -3, 3 ), s_iRcAchArmedY );
+	}
+	else if ( s_bRcAchArmed )
+	{
+		s_pRcAchItem->setImage( s_pRcAchLabel );
+		s_bRcAchArmed = false;
+		if ( s_pRcAchMenu )
+			s_pRcAchMenu->ResetButtonPositions_guess();
+	}
+}
+
+// MsgGameMenu_guess: the menu comes back with every picture unlit
+void RcAchMenu_Reset( void )
+{
+	if ( s_pRcAchItem && s_pRcAchLabel )
+		s_pRcAchItem->setImage( s_pRcAchLabel );
+	s_bRcAchArmed = false;
+}
+
 void RcAchieve_Init( void )
 {
 	RcAchLoadList();
 	rc_achievement_popup = gEngfuncs.pfnRegisterVariable( "rc_achievement_popup", "1", FCVAR_ARCHIVE );
 	gEngfuncs.pfnHookUserMsg( "RcAchieve", __MsgFunc_RcAchieve );
 	gEngfuncs.pfnAddCommand( "rc_achieve_status", RcAchStatus_f );
+	gEngfuncs.pfnAddCommand( "rc_achievements", RcAchMenu_Open );	// B564
 #if !RC_ACHIEVE_OFFICIAL
 	gEngfuncs.pfnAddCommand( "rc_achieve_test", RcAchTest_f );
 #endif

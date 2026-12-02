@@ -22,9 +22,10 @@ float RcMenuScale( void )
 	if ( user > 2.0f )
 		user = 2.0f;
 	scale *= user;
-	// the main menu's column (twelve rows of 38) stays clear of the logo above the screen's middle; B423: below 664
-	// lines too (800 x 600 put New Game on the logo), where the pictures are drawn smaller than their pixels
-	float fit = ScreenHeight / 664.0f;
+	// the main menu's column (thirteen rows of 38 since B564's Achievements) stays clear of the logo above the
+	// screen's middle; B423: below 740 lines too (800 x 600 put New Game on the logo), where the pictures are drawn
+	// smaller than their pixels
+	float fit = ScreenHeight / 740.0f;
 	if ( scale > fit )
 		scale = fit;
 	if ( scale > 4.0f )

@@ -127,5 +127,8 @@ int RcDisableVgui( void );
 // RcClient_Init), Frame shows the popups (from HUD_Frame)
 void RcAchieve_Init( void );
 void RcAchieve_Frame( void );
+// B564: the Achievements screen (rc_achievements) and the picture menu's entry (CGameMenu)
+void RcAchMenu_Open( void );
+bool RcAchMenu_Visible( void );
 
 #endif // RC_CLIENT_H
