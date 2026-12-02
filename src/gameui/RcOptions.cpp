@@ -11,6 +11,7 @@
 #include "../cl_dll/rc_version.h"
 
 #include <vgui/IInput.h>
+#include <vgui/IPanel.h>
 #include <vgui/ISurface.h>
 #include <vgui/IVGui.h>
 #include <vgui/KeyValues.h>
@@ -26,6 +27,7 @@
 #include <mmsystem.h>	// B422: the microphones
 
 #undef PostMessage	// windows.h, through the engine headers, renames vgui's
+#undef SendMessage
 
 using namespace vgui2;
 
@@ -960,9 +962,22 @@ void CRcOptionsSheet::OnResetData()
 	ResetAllData();
 }
 
+// B554: the window's OK posts its apply to these sheets and closes, and the close deletes the window with a message
+// posted after it. A sheet that passed the apply on with another post (PropertySheet::ApplyChanges) put it behind the
+// deletion, so the pages were gone before it came and OK saved nothing (Apply, which leaves the window open, did).
+// The pages get the apply at once
 void CRcOptionsSheet::OnApplyChanges()
 {
-	ApplyChanges();
+	KeyValues *msg = new KeyValues( "ApplyChanges" );
+
+	for ( int i = 0; i < GetNumPages(); i++ )
+	{
+		Panel *page = GetPage( i );
+		if ( page )
+			ipanel()->SendMessage( page->GetVPanel(), msg, GetVPanel() );
+	}
+
+	msg->deleteThis();
 }
 
 //-----------------------------------------------------------------------------
