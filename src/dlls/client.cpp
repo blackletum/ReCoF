@@ -296,6 +296,7 @@ struct playervariables
 	char szQuickSel2[128];
 	char szQuickSel3[128];
 	bool m_bFirstDeploy[33];
+	int m_iRcAchieve;	// ReCoF (B563): CBasePlayer's, carried like the rest (the six copies stay alike)
 };
 
 class CCoopLevelChangeManager

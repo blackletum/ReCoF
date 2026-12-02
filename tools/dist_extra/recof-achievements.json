@@ -48,7 +48,7 @@
     { "id": "dave", "category": "secrets", "name": "You Got Dave Benson Phillips", "description": "Keep pressing.", "hidden": true },
     { "id": "emergency_call", "category": "secrets", "name": "Emergency Call", "description": "Call for help.", "hidden": true },
     { "id": "press_me", "category": "secrets", "name": "Press Me", "description": "???", "hidden": true },
-    { "id": "smoke_break", "category": "secrets", "name": "Smoke Break", "description": "Take a moment in the basement.", "hidden": true },
+    { "id": "smoke_break", "category": "secrets", "name": "Smoke Break", "description": "Take a moment in the sewers.", "hidden": true },
     { "id": "axe_to_grind", "category": "secrets", "name": "Axe to Grind", "description": "Find the axe in Heaven.", "hidden": true },
     { "id": "unfinished_book", "category": "secrets", "name": "Unfinished Book", "description": "Find every page of Simon's book.", "hidden": true }
   ]

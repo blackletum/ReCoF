@@ -75,6 +75,7 @@ struct playervariables
 	char szQuickSel2[128];
 	char szQuickSel3[128];
 	bool m_bFirstDeploy[33];
+	int m_iRcAchieve;	// ReCoF (B563): CBasePlayer's, carried like the rest (the six copies stay alike)
 };
 
 class CCoopLevelChangeManager
@@ -241,6 +242,7 @@ void CCoopLevelChangeManager::SetPlayerVariables( CBasePlayer *pPlayer )
 				playervariablestruct[i].started_from_the_beginning = pPlayer->playerstats.started_from_the_beginning;
 				playervariablestruct[i].chosen_difficulty = pPlayer->playerstats.chosen_difficulty;
 				playervariablestruct[i].doctor_mode = pPlayer->playerstats.doctor_mode;
+				playervariablestruct[i].m_iRcAchieve = pPlayer->m_iRcAchieve;	// ReCoF (B563)
 
 				playervariablestruct[i].m_bUsed = true;
 				playervariablestruct[i].szPlayerName = CopyCarryName( i, pPlayer );
@@ -277,6 +279,7 @@ void CCoopLevelChangeManager::SetPlayerVariables( CBasePlayer *pPlayer )
 			playervariablestruct[i].started_from_the_beginning = pPlayer->playerstats.started_from_the_beginning;
 			playervariablestruct[i].chosen_difficulty = pPlayer->playerstats.chosen_difficulty;
 			playervariablestruct[i].doctor_mode = pPlayer->playerstats.doctor_mode;
+			playervariablestruct[i].m_iRcAchieve = pPlayer->m_iRcAchieve;	// ReCoF (B563)
 
 			playervariablestruct[i].m_iQuickSlotSlot[1] = pPlayer->m_iQuickSlotSlot[1];
 			playervariablestruct[i].m_iQuickSlotSlot[2] = pPlayer->m_iQuickSlotSlot[2];
@@ -345,6 +348,7 @@ bool CCoopLevelChangeManager::GivePlayerVariables( CBasePlayer *pPlayer )
 			pPlayer->playerstats.started_from_the_beginning = playervariablestructstats[i].started_from_the_beginning;
 			pPlayer->playerstats.chosen_difficulty = playervariablestructstats[i].chosen_difficulty;
 			pPlayer->playerstats.doctor_mode = playervariablestructstats[i].doctor_mode;
+			pPlayer->m_iRcAchieve = playervariablestructstats[i].m_iRcAchieve;	// ReCoF (B563)
 
 			memset( &playervariablestructstats[i], 0, sizeof( playervariables ) );
 
@@ -374,6 +378,7 @@ bool CCoopLevelChangeManager::GivePlayerVariables( CBasePlayer *pPlayer )
 			pPlayer->playerstats.started_from_the_beginning = playervariablestruct[i].started_from_the_beginning;
 			pPlayer->playerstats.chosen_difficulty = playervariablestruct[i].chosen_difficulty;
 			pPlayer->playerstats.doctor_mode = playervariablestruct[i].doctor_mode;
+			pPlayer->m_iRcAchieve = playervariablestruct[i].m_iRcAchieve;	// ReCoF (B563)
 
 			ApplyCFGSettingToPlayerLate( pPlayer );
 
@@ -421,6 +426,7 @@ bool CCoopLevelChangeManager::GivePlayerVariables( CBasePlayer *pPlayer )
 			pPlayer->playerstats.started_from_the_beginning = playervariablestruct[i].started_from_the_beginning;
 			pPlayer->playerstats.chosen_difficulty = playervariablestruct[i].chosen_difficulty;
 			pPlayer->playerstats.doctor_mode = playervariablestruct[i].doctor_mode;
+			pPlayer->m_iRcAchieve = playervariablestruct[i].m_iRcAchieve;	// ReCoF (B563)
 
 			for ( int k = 1; k <= 32; k++ )
 				pPlayer->m_bFirstDeploy[k] = playervariablestruct[i].m_bFirstDeploy[k];

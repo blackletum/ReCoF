@@ -21,6 +21,7 @@
 #include "cbase.h"
 #include "saverestore.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 
 extern void UTIL_ProMessage( CBaseEntity *pEntity, const char *pMessage, int colour, bool all );
 
@@ -134,6 +135,7 @@ void CCheckBrush::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE u
 	else
 	{
 		UTIL_ProMessage( pPlayer, STRING( pev->message ), 5, false );
+		RcAchieve_CheckBrush( this, pPlayer );	// ReCoF (B563): achievements (rc_achieve.cpp)
 	}
 
 	if ( pev->noise )

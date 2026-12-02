@@ -26,6 +26,7 @@
 #include "saverestore.h"
 #include "doors.h"
 #include "player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include <cmath>
 
 extern void UTIL_ProMessage( CBaseEntity *pEntity, const char *pMessage, int colour, bool all );
@@ -881,6 +882,7 @@ void CBaseButton::UnlockDoor( CBaseEntity *pUser )
 		unsigned int i = 0;
 
 		m_isLocked = false;
+		RcAchieve_Unlock( this, STRING( m_iszLockedBy ), pPlayer );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 		if ( m_iszUnLockedMessage )
 		{

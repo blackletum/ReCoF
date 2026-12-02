@@ -26,6 +26,7 @@
 #include	"schedule.h"
 #include	"weapons.h"
 #include	"player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 #include	"animation.h"
 #include	"cof_doctorboss.h"
 
@@ -271,6 +272,7 @@ void CDoctorBoss :: Spawn()
 void CDoctorBoss :: Killed( entvars_t *pevAttacker, int iGib )
 {
 	m_bKilled = true;
+	RcAchieve_Boss( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 	if ( pev->target )
 	{

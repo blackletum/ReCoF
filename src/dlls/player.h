@@ -461,6 +461,7 @@ public:
 	void RcSetRoomType( int type );
 	// ReCoF story co-op (B392): the host's co-op settings when this player was saved (rc_coop.cpp RcCoop_SettingsSave)
 	char m_szRcCoopSet[48];
+	int m_iRcAchieve;	// ReCoF (B563): the achievements' marks, RC_ACH_* (rc_achieve.h); saved
 	int InventoryIsFull( void );
 	void KeypadNumberCheck( int number );
 	void ViewKnock( float Amount );

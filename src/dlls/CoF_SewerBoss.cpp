@@ -22,6 +22,7 @@
 #include	"monsters.h"
 #include	"schedule.h"
 #include	"player.h"
+#include "rc_achieve.h"	// ReCoF (B563)
 
 
 //=========================================================
@@ -329,6 +330,8 @@ void CSewerboss :: Killed( entvars_t *pevAttacker, int iGib )
 			CallGibMonster();
 		return;
 	}
+
+	RcAchieve_Boss( this );	// ReCoF (B563): achievements (rc_achieve.cpp)
 
 	CBaseEntity *pAttacker = CBaseEntity::Instance( pevAttacker );
 
