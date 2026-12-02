@@ -12,10 +12,13 @@
 
 void RcCoopMenu_Open( void );
 void RcCoopMenu_Show( bool bShow );
+void RcAchMenu_Show( bool bShow );	// B564, rc_achieve.cpp
+void RcAchMenu_Open( void );
 
 #define RC_CMD_COOP		-1
 #define RC_CMD_EXTRAS	-3
 #define RC_CMD_BACK		-4
+#define RC_CMD_ACH		-5	// B564
 
 struct RcMainItem_t
 {
@@ -30,7 +33,7 @@ static const RcMainItem_t s_RcMainPage[] =
 };
 static const RcMainItem_t s_RcExtrasPage[] =
 {
-	{ "Unlockables", 7 }, { "Bonus Content", 8 }, { "Language", 6 }, { "Back", RC_CMD_BACK },
+	{ "Unlockables", 7 }, { "Achievements", RC_CMD_ACH }, { "Bonus Content", 8 }, { "Language", 6 }, { "Back", RC_CMD_BACK },	// B564
 };
 
 #define RC_MAIN_ITEMS	( sizeof( s_RcMainPage ) / sizeof( s_RcMainPage[0] ) )
@@ -74,6 +77,7 @@ static void RcMainMenu_Pictures( bool bShow )
 			pPanels[i]->setVisible( bShow );
 	}
 	RcCoopMenu_Show( bShow );
+	RcAchMenu_Show( bShow );	// B564
 }
 
 // the wordmark and the page's entries as one block in the middle of the screen; the block's height is the main
@@ -123,6 +127,10 @@ static void RcMainMenu_Item( int i )
 	{
 	case RC_CMD_COOP:
 		RcCoopMenu_Open();
+		break;
+	case RC_CMD_ACH:	// B564: the main page is there when the player comes back
+		RcMainMenu_SetPage( s_RcMainPage, RC_MAIN_ITEMS );
+		RcAchMenu_Open();
 		break;
 	case RC_CMD_EXTRAS:
 		gEngfuncs.pfnPlaySoundByName( "ui/3d_click.wav", 0.5 );
