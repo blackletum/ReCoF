@@ -554,7 +554,7 @@ int CHud :: Redraw( float flTime, int intermission )
 			if ( !intermission )
 			{
 				if ( (pList->p->m_iFlags & HUD_ACTIVE) && !(m_iHideHUDDisplay & HIDEHUD_ALL) )
-					pList->p->Draw(flTime);
+					RcHudDraw( pList->p, flTime );	// ReCoF (B560): rc_hud_scale
 			}
 			else
 			{  // it's an intermission,  so only draw hud elements that are set to draw during intermissions

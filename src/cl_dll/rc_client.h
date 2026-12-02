@@ -85,6 +85,12 @@ int RcRawInputOn( void );
 void RcRawMouseReset( void );
 void RcRawMouse( int *mx, int *my );
 void RcRawMouseShutdown( void );
+
+// B560 rc_hud_scale: the HUD's scale (1 none), each HUD element drawn at it (CHud::Redraw), and the VGUI surface's
+// hook taken out (IN_Shutdown)
+float RcHudScale( void );
+int RcHudDraw( class CHudBase *p, float flTime );
+void RcHudScaleShutdown( void );
 void RcImeGame( int bGame );	// B555
 
 // B304 rc_vsync: sets the swap interval when rc_vsync or the GL context changes (called from HUD_Frame)
